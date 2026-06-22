@@ -1,0 +1,87 @@
+import { notFound } from "next/navigation";
+import { ListingCard } from "@/components/ListingCard";
+import Image from "next/image";
+
+const API = process.env.BACKEND_URL ?? "http://localhost:4000";
+
+interface UserListing {
+  id: string; title: string; price: string; priceType: string;
+  condition: string; location?: string | null; createdAt: string;
+  images: { url: string }[];
+  category?: { icon?: string | null } | null;
+}
+interface UserProfile {
+  id: string; name: string; avatarUrl?: string | null; createdAt: string;
+  items?: UserListing[];
+}
+
+async function getUserWithListings(id: string): Promise<UserProfile | null> {
+  const res = await fetch(`${API}/api/users/${id}`, { cache: "no-store" });
+  if (!res.ok) return null;
+  return res.json();
+}
+
+export async function generateMetadata({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  const user = await getUserWithListings(id);
+  if (!user) return { title: "Usuario no encontrado" };
+  return { title: `Anuncios de ${user.name} — Mercado` };
+}
+
+export default async function UserProfilePage({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  const user = await getUserWithListings(id);
+  if (!user) notFound();
+
+  const listings = user.items ?? [];
+  const joined = new Date(user.createdAt).toLocaleDateString("es-MX", { month: "long", year: "numeric" });
+
+  return (
+    <>
+      <div className="profile-header">
+        <div className="container">
+          <div style={{ display: "flex", alignItems: "center", gap: "1.25rem" }}>
+            <div className="profile-avatar-lg">
+              {user.avatarUrl
+                ? <Image src={user.avatarUrl} alt={user.name} width={72} height={72} style={{ objectFit: "cover" }} />
+                : user.name.charAt(0).toUpperCase()}
+            </div>
+            <div>
+              <h1 style={{ fontSize: "1.4rem", fontWeight: 700 }}>{user.name}</h1>
+              <p style={{ color: "var(--text-muted)", fontSize: "0.875rem" }}>Miembro desde {joined}</p>
+              <p style={{ color: "var(--text-secondary)", fontSize: "0.875rem", marginTop: "0.25rem" }}>
+                {listings.length} anuncio{listings.length !== 1 ? "s" : ""} activo{listings.length !== 1 ? "s" : ""}
+              </p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div className="container">
+        <div className="page-header">
+          <h2 style={{ fontSize: "1.1rem", fontWeight: 600 }}>Anuncios activos</h2>
+        </div>
+        {listings.length === 0 ? (
+          <div className="empty-state">
+            <span style={{ fontSize: "3rem" }}>📦</span>
+            <h3>Sin anuncios activos</h3>
+            <p>Este vendedor todavía no ha publicado nada.</p>
+          </div>
+        ) : (
+          <div className="listing-grid">
+            {listings.map((item) => (
+              <ListingCard
+                key={item.id} id={item.id} title={item.title}
+                price={item.price} priceType={item.priceType}
+                condition={item.condition} location={item.location}
+                createdAt={item.createdAt} imageUrl={item.images[0]?.url ?? null}
+                category={item.category}
+              />
+            ))}
+          </div>
+        )}
+        <div style={{ paddingBottom: "3rem" }} />
+      </div>
+    </>
+  );
+}

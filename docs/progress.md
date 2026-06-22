@@ -1,0 +1,135 @@
+# Progress Log — Marketplace
+
+_Last updated: 2026-06-12_
+
+---
+
+## 2026-04-01 — Phase 0: Initialization ✅
+
+- [x] Workspace explored
+- [x] Research completed: OfferUp + Facebook Marketplace patterns studied
+- [x] Stack finalized: Next.js, Express, Drizzle ORM, Neon, JWT, Cloudflare R2
+- [x] All 5 `/docs` files created
+- [x] Drizzle schema defined (5 tables, 4 enums) — `schema.md` is source of truth
+
+---
+
+## 2026-04-01 — Phase 1+2: Blueprint + Link ✅
+
+- [x] Next.js 16 project initialized in `frontend/`
+- [x] Drizzle schema applied to Neon via `drizzle-kit migrate`
+- [x] 10 categories seeded (Spanish names, slugs in English for URLs)
+- [x] Cloudflare R2 bucket (`testmercadify`) configured
+
+---
+
+## 2026-04-02 — Phase 3+4: Backend + Frontend ✅
+
+- [x] All API route handlers implemented as Next.js Route Handlers (initial)
+- [x] Service layer: item, user, favorite, upload services
+- [x] JWT auth middleware (`withAuth` HOC)
+- [x] All frontend pages built:
+  - `/` Feed (category bar + listing grid)
+  - `/listings/new` Create listing with image upload
+  - `/listings/[id]` Listing detail + contact gate
+  - `/users/[id]` User profile
+  - `/favorites` Saved listings
+  - `/auth/login` + `/auth/register`
+- [x] 404 page (`not-found.tsx`)
+- [x] Design system implemented: minimalist OfferUp-style, light theme, teal accent
+- [x] All UI text translated to Spanish (es-MX)
+- [x] Category names updated to Spanish in DB (slugs kept in English)
+
+---
+
+## 2026-04-09 — Architecture Separation: frontend ↔ backend ✅
+
+### What changed
+- [x] **Created `backend/` as standalone Express 5 + TypeScript API** (port 4000)
+  - `src/index.ts` — Express app with CORS, cookie-parser, JSON body-parser
+  - `src/routes/` — 6 route files (auth, items, categories, favorites, uploads, users)
+  - `lib/auth.ts` — adapted from Next.js (uses `res.cookie()` instead of `next/headers`)
+  - `db/`, `services/`, `lib/` — moved verbatim from frontend (zero logic changes)
+  - `drizzle.config.ts` + migrations moved to backend
+  - `.env` with all server secrets (DB, JWT, R2, PORT)
+
+- [x] **Cleaned `frontend/` to UI-only**
+  - Removed: `app/api/`, `db/`, `services/`, `lib/auth.ts`, `lib/r2.ts`, `lib/validators.ts`, `drizzle.config.ts`
+  - Removed 139 npm packages (server-only deps purged)
+  - `next.config.ts` — added `/api/*` rewrite proxy → `http://localhost:4000`
+  - Server Component pages (`page.tsx`, `listings/[id]/page.tsx`, `users/[id]/page.tsx`) rewritten to use `fetch(BACKEND_URL/api/...)`
+  - `lib/utils.ts` — only client-safe file remaining
+
+### Fixes applied during separation
+- [x] Removed `lucide-react` icons from Server Components (caused React Client Manifest error)
+- [x] Fixed Turbopack cache corruption (`.next` cleared + clean restart)
+- [x] Fixed `app/page.tsx` still importing from `@/db` after separation
+
+---
+
+## 2026-04-09 — R2 Credentials Verified ✅
+
+- [x] R2 credentials added to `backend/.env`
+- [x] Removed duplicate `NODE_ENV=development` from `.env`
+- [x] Smoke-tested `getPresignedUploadUrl()` — generated valid signed URL against `testmercadify` bucket
+- [x] Public URL prefix: `https://pub-fa3f5acd510d4ae29fcdeec01cae97f6.r2.dev`
+
+---
+
+## 2026-06-12 — Review Hardening + Smoke Tests ✅
+
+- [x] Restored frontend lint config compatibility with ESLint 9
+- [x] Fixed backend/frontend TypeScript blockers
+- [x] Added `.editorconfig` to keep source files UTF-8
+- [x] Implemented backend search for `/api/items?q=` across title + description
+- [x] Added server-verified session recovery through `GET /api/auth/me`
+- [x] Hardened favorite toggles with failed-request rollback and UUID validation
+- [x] Enforced upload file type + 5 MB size on both client and server
+- [x] Reworked feed pagination to use opaque `{ createdAt, id }` cursors
+- [x] Added `idx_items_feed_cursor` migration for feed ordering
+- [x] Added backend `npm test` smoke/unit suite using `node:test` + `tsx`
+
+---
+
+## Current System Status
+
+| Component         | Status           | URL                        |
+|-------------------|------------------|----------------------------|
+| Frontend (Next.js)| ✅ Running       | http://localhost:3000       |
+| Backend (Express) | ✅ Running       | http://localhost:4000       |
+| Database (Neon)   | ✅ Connected     | Neon PostgreSQL (us-west-2) |
+| Storage (R2)      | ✅ Credentials verified | `testmercadify` bucket |
+| API Proxy         | ✅ Working       | /api/* → localhost:4000     |
+| Backend tests     | ✅ Passing       | `npm test` in `backend/`    |
+
+---
+
+## Next Steps
+
+### Phase 5 — Deployment
+- [ ] Deploy `backend/` to Railway or Render (or Vercel Serverless)
+- [ ] Deploy `frontend/` to Vercel
+- [ ] Set all environment variables in deployment platform
+  - Backend: `DATABASE_URL`, `JWT_SECRET`, `R2_*`, `FRONTEND_URL`
+  - Frontend: `BACKEND_URL` (production backend URL), `NEXT_PUBLIC_APP_URL`
+- [ ] Configure Cloudflare R2 CORS policy to allow PUT from production domain
+- [ ] Final end-to-end smoke test (register → post listing → upload image → view listing)
+
+### Open Items
+- [ ] Listing edit page (`/listings/[id]/edit`) — route exists in `ListingActions.tsx` but page not built
+- [ ] Cursor-based pagination UI controls/load-more experience on feed
+- [ ] Replace profile avatar `<img>` with `next/image` to clear remaining lint warning
+
+---
+
+## Risk Log — Updated
+
+| Risk | Mitigation | Status |
+|------|-----------|--------|
+| Listing limit bypass | Server-side guard in `checkListingLimit()` | ✅ Implemented |
+| Image upload abuse | Max 10 images, 5MB each (validated client-side and server-side) | ✅ Implemented |
+| Phone number scraping | Auth gate: `getItemById` hides phone/email for guests | ✅ Implemented |
+| Schema drift | `drizzle-kit generate + migrate` only — no `db.push` in prod | ✅ Policy set |
+| Server/Client coupling | Frontend has zero DB/server imports | ✅ Enforced after separation |
+| JWT in localStorage | JWT stored in httpOnly cookie (XSS safe) | ✅ Implemented |
+| Stale client auth state | `AuthProvider` verifies `/api/auth/me` on load | ✅ Implemented |

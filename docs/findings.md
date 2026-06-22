@@ -1,0 +1,133 @@
+# Findings — Competitive Research + Technical Decisions
+
+_Last updated: 2026-06-12_
+
+---
+
+## Reference Platforms Studied
+- **OfferUp** — local buy/sell app, mobile-first, minimalist UI
+- **Facebook Marketplace** — social-graph powered discovery, category filters
+
+---
+
+## UI / UX Patterns Adopted
+
+### Feed Design (from OfferUp)
+- Image-dominant card grid (square images, no aspect ratio distortion)
+- Each card: photo → bold price → single-line title → muted location + time
+- Category filter bar at top with underline-tab active state
+- No card borders — white space creates separation
+- "Post a listing" prominent CTA in header
+
+### Listing Detail (from OfferUp mobile)
+- Full-width hero image at top
+- Bold price below image
+- Seller card with avatar, name, member-since year
+- Contact info gated behind authentication
+- Save (favorite) button always visible
+
+### Design System Applied
+| Token | Value |
+|-------|-------|
+| Background | `#f7f7f7` |
+| Surface | `#ffffff` |
+| Accent | `#1BB99A` (teal) |
+| Text primary | `#1a1a1a` |
+| Text muted | `#9ca3af` |
+| Font | Inter (Google Fonts) |
+| Border radius | 8px cards, 24px pills |
+
+---
+
+## Contact Gating Rule (MVP decision)
+- Seller phone/email visible **only to authenticated users**
+- Guests see: "Inicia sesión para ver los datos de contacto del vendedor"
+- Enforced at API level in `getItemById(id, viewerId?)` — server never sends contact for `viewerId = null`
+- No in-app messaging in MVP
+
+---
+
+## Listing Limit Rules
+| Category       | Free Listings | Logic |
+|----------------|--------------|-------|
+| Most categories | Unlimited | `hasLimit = false` |
+| Vehículos       | 1          | `hasLimit = true, freeLimit = 1` |
+| Bienes Raíces   | 1          | `hasLimit = true, freeLimit = 1` |
+
+Limit enforced server-side in `checkListingLimit()` before any INSERT.
+
+---
+
+## Stack Decisions (Final as of 2026-04-09)
+
+| Concern | Choice | Reason |
+|---------|--------|--------|
+| Frontend framework | Next.js 16 (App Router) | SSR + ISR + Server Components |
+| Backend framework | Express 5 | Minimal, well-understood, TypeScript-friendly |
+| ORM | Drizzle ORM | Type-safe, zero overhead, TS-first, great DX |
+| Database | Neon PostgreSQL | Serverless, branching, Vercel-friendly |
+| Auth | Custom JWT + bcryptjs | Full control, httpOnly cookie, no vendor lock-in |
+| Storage | Cloudflare R2 | S3-compatible, zero egress fees, presigned PUT |
+| Validation | Zod | Runtime + compile-time, used in both backend layers |
+| CSS | Vanilla CSS (custom design system) | Maximum control, no Tailwind overhead |
+| Monorepo structure | `frontend/` + `backend/` as separate Node projects | Clean separation of concerns |
+| Deployment target | Frontend → Vercel, Backend → Railway/Render | Platform best-match per project type |
+
+---
+
+## Key Technical Findings
+
+### Why we separated frontend and backend
+Originally the project was a Next.js monolith with API routes colocated in `app/api/`. This was separated because:
+1. Server deps (Drizzle, bcrypt, AWS SDK) bloat the frontend bundle
+2. Next.js Server Components querying DB directly tight-couples layers
+3. A standalone Express backend is independently deployable and scalable
+4. Express gives more control over CORS, cookies, middleware ordering
+
+### The API Proxy technique
+`next.config.ts` rewrites `/api/*` → `http://localhost:4000/api/*`, so:
+- All `fetch('/api/...')` calls in browser code (hooks, client components) work unchanged
+- Server Components use `fetch(process.env.BACKEND_URL + '/api/...')` for direct server-to-server calls
+- Zero duplication — one URL pattern for both execution environments
+
+### R2 Image Upload flow (browser-direct)
+Images never touch our Express server:
+```
+Browser validates file type + size
+Browser → POST /api/uploads { contentType, size } → Express validates again and generates presigned PUT URL (5 min TTL)
+Browser → PUT <file> directly to R2 signed URL (no backend involvement)
+Browser stores publicUrl → included in POST /api/items payload
+```
+This keeps our server stateless and image bandwidth free.
+
+### Feed search and cursor pagination
+- `GET /api/items?q=` searches `items.title` and `items.description` with PostgreSQL `ILIKE`.
+- Feed ordering is `created_at DESC, id DESC`.
+- `nextCursor` is an opaque base64url JSON payload containing `{ createdAt, id }`.
+- The database has `idx_items_feed_cursor` on `(status, created_at, id)` for the active-feed query shape.
+- UUID-only cursors were avoided because UUID order does not match feed order.
+
+### Lucide-react in Server Components
+Lucide icons cannot be imported in React Server Components — they require a Client Manifest.
+Rule: icons only in `"use client"` files. Server Components use emoji or `<span>` alternatives.
+
+### JWT cookie strategy
+- Stored as `httpOnly; sameSite=lax` cookie → immune to XSS
+- `sameSite=lax` allows cookie on top-level navigations (form submits, link clicks)
+- `secure` flag enabled in production only
+- 7-day expiry, no refresh token in MVP (acceptable for local marketplace)
+- Frontend `AuthProvider` verifies `/api/auth/me` on load and only persists the current user after server verification.
+
+### Testing strategy
+- Backend uses Node's built-in `node:test` runner through the existing `tsx` dev dependency.
+- Current smoke/unit coverage checks auth token roundtrip, Zod validators, upload guardrails, and feed cursor helpers.
+- Frontend currently relies on TypeScript + ESLint; browser/E2E coverage remains a deployment-phase item.
+
+---
+
+## Performance Notes
+- **Feed**: `fetch()` with `{ next: { revalidate: 60 } }` — ISR on Next.js
+- **Categories**: `{ next: { revalidate: 3600 } }` — 1h cache (rarely change)
+- **Listing detail**: `{ cache: 'no-store' }` — always fresh (view count increments)
+- **Images**: `next/image` with R2 CDN as origin, automatic WebP conversion
+- **DB**: Neon serverless pool, opaque `{ createdAt, id }` cursor pagination in `getItems()` (no OFFSET)

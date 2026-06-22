@@ -1,0 +1,319 @@
+# Architecture — Marketplace Platform
+
+_Last updated: 2026-06-12_
+
+---
+
+## System Overview
+
+```
+┌─────────────────────────────────────────────────────────────┐
+│                        Client (Browser)                      │
+│              Next.js 16 App Router  (frontend/)              │
+│         React pages · components · CSS · hooks               │
+└────────────────────────┬────────────────────────────────────┘
+                         │  /api/*  (proxied by next.config.ts rewrites)
+┌────────────────────────▼────────────────────────────────────┐
+│              Express 5 API Server  (backend/)                │
+│           src/index.ts  →  port 4000                         │
+│      Auth middleware │ CORS │ cookie-parser │ Zod validation  │
+└──────┬─────────────────────────────────────┬────────────────┘
+       │ Drizzle ORM                          │ AWS S3 client
+┌──────▼──────────────┐              ┌────────▼──────────┐
+│   Neon PostgreSQL    │              │  Cloudflare R2    │
+│   (production DB)    │              │  (image storage)  │
+└─────────────────────┘              └───────────────────┘
+```
+
+> **API Proxy**: The Next.js frontend rewrites `/api/*` → `http://localhost:4000/api/*`.
+> This means all `fetch('/api/...')` calls in pages/hooks work unchanged — no absolute URLs needed.
+
+---
+
+## Repository Structure
+
+```
+Marketplace/
+├── backend/                     ← Express 5 + TypeScript API
+│   ├── src/
+│   │   ├── index.ts             ← App entry (port 4000), CORS, body-parser, routes
+│   │   └── routes/
+│   │       ├── auth.ts          ← POST /api/auth/{register,login,logout}, GET /api/auth/me
+│   │       ├── items.ts         ← GET/POST /api/items, GET/PATCH/DELETE /api/items/:id
+│   │       ├── categories.ts    ← GET /api/categories
+│   │       ├── favorites.ts     ← GET/POST/DELETE /api/favorites
+│   │       ├── uploads.ts       ← POST /api/uploads  (R2 presigned URL)
+│   │       └── users.ts         ← GET /api/users/:id
+│   ├── lib/
+│   │   ├── auth.ts              ← JWT sign/verify, Express cookie helpers, requireAuth middleware
+│   │   ├── feedCursor.ts        ← Opaque feed cursor encode/decode helpers
+│   │   ├── r2.ts                ← S3Client (R2 endpoint), getPresignedUploadUrl()
+│   │   └── validators.ts        ← Zod schemas (shared source of truth)
+│   ├── services/
+│   │   ├── item.service.ts      ← createItem, getItems, getItemById, updateItem, deleteItem
+│   │   ├── user.service.ts      ← registerUser, loginUser, getUserById
+│   │   ├── favorite.service.ts  ← addFavorite, removeFavorite, getFavorites
+│   │   └── upload.service.ts    ← getUploadUrl (wraps r2.getPresignedUploadUrl)
+│   ├── db/
+│   │   ├── index.ts             ← Drizzle client (Neon serverless)
+│   │   ├── schema.ts            ← Source of truth for all tables
+│   │   └── seed.ts              ← Seeds 10 Spanish categories
+│   ├── drizzle/                 ← SQL migration files
+│   ├── drizzle.config.ts
+│   ├── tests/                   ← node:test smoke/unit tests
+│   ├── package.json
+│   ├── tsconfig.json
+│   └── .env                     ← Server secrets (DATABASE_URL, JWT_SECRET, R2_*, PORT)
+│
+├── frontend/                    ← Next.js 16 UI — zero DB/server deps
+│   ├── app/
+│   │   ├── layout.tsx           ← Root layout, lang="es", AuthProvider
+│   │   ├── page.tsx             ← Feed (fetches /api/categories + /api/items)
+│   │   ├── not-found.tsx        ← 404 page
+│   │   ├── globals.css          ← Design system tokens, minimalist light theme
+│   │   ├── auth/
+│   │   │   ├── login/page.tsx
+│   │   │   └── register/page.tsx
+│   │   ├── listings/
+│   │   │   ├── new/page.tsx     ← Create listing form + ImageUploader
+│   │   │   └── [id]/page.tsx   ← Listing detail (fetches /api/items/:id)
+│   │   ├── users/
+│   │   │   └── [id]/page.tsx   ← User profile (fetches /api/users/:id)
+│   │   └── favorites/page.tsx   ← Saved listings (client-side, /api/favorites)
+│   ├── components/
+│   │   ├── Navbar.tsx           ← Logo, search, auth buttons
+│   │   ├── CategoryBar.tsx      ← Underline-tab category navigation
+│   │   ├── ListingCard.tsx      ← Card with image, price, title, favorite toggle
+│   │   ├── ListingActions.tsx   ← Contact gate / favorite / edit buttons
+│   │   ├── ImageUploader.tsx    ← Drag-drop uploader → R2 presigned URL
+│   │   └── AuthProvider.tsx     ← React context for auth state
+│   ├── hooks/
+│   │   └── useAuth.ts           ← AuthContext consumer + provider logic
+│   ├── lib/
+│   │   └── utils.ts             ← formatPrice(), timeAgo() — client-safe only
+│   ├── next.config.ts           ← /api/* rewrite → http://localhost:4000
+│   ├── package.json             ← UI deps only (next, react, lucide-react, etc.)
+│   └── .env.local               ← NEXT_PUBLIC_* + BACKEND_URL
+│
+└── docs/
+    ├── architecture.md          ← This file
+    ├── progress.md
+    ├── schema.md
+    ├── findings.md
+    └── task_plan.md
+```
+
+---
+
+## Layered Architecture (per request lifecycle)
+
+```
+Browser fetch('/api/items')
+    → Next.js rewrite → Express POST http://localhost:4000/api/items
+    → CORS + cookieParser middleware
+    → requireAuth (reads httpOnly cookie, verifies JWT)
+    → Zod parse(req.body)
+    → service layer (item.service.ts)
+        → checkListingLimit()
+        → db.insert(items)
+        → db.insert(item_images)
+    → res.status(201).json(item)
+```
+
+### Layer 1 — Routes (`backend/src/routes/`)
+- Parse HTTP request
+- Validate body with Zod
+- Call service, return JSON
+- Never contain business logic
+
+### Layer 2 — Auth Middleware (`backend/lib/auth.ts`)
+- `requireAuth` — reads `marketplace_token` httpOnly cookie, verifies JWT
+- Attaches `req.user = { id, email, role }` to request
+- Returns `401` if missing or expired
+
+### Layer 3 — Services (`backend/services/`)
+All business logic lives here. Never in routes.
+
+```typescript
+createItem(userId, data)         → limit check → insert item + images
+getItemById(id, viewerId)        → conditional phone/email exposure
+updateItem(userId, itemId, data) → ownership guard → update
+deleteItem(userId, itemId)        → ownership guard → soft-delete
+checkListingLimit(userId, catId) → throws if free limit exceeded
+```
+
+### Layer 4 — Data Layer (`backend/db/`)
+Drizzle ORM queries against Neon PostgreSQL. No raw SQL.
+
+---
+
+## API Endpoint Map
+
+| Method | Path                    | Auth | Description                          |
+|--------|-------------------------|------|--------------------------------------|
+| POST   | /api/auth/register      | No   | Register, sets JWT cookie            |
+| POST   | /api/auth/login         | No   | Login, sets JWT cookie               |
+| POST   | /api/auth/logout        | No   | Clears JWT cookie                    |
+| GET    | /api/auth/me            | No   | Verifies cookie + active DB user     |
+| GET    | /api/categories         | No   | All categories (1h cache)            |
+| GET    | /api/items              | No   | List/search items (q, filters, cursor) |
+| POST   | /api/items              | Yes  | Create listing (limit enforced)      |
+| GET    | /api/items/:id          | No   | Item detail (phone hidden if guest)  |
+| PATCH  | /api/items/:id          | Yes (owner) | Update listing              |
+| DELETE | /api/items/:id          | Yes (owner) | Soft-delete listing         |
+| GET    | /api/favorites          | Yes  | User's saved listings                |
+| POST   | /api/favorites          | Yes  | Save listing                         |
+| DELETE | /api/favorites          | Yes  | Unsave listing                       |
+| POST   | /api/uploads            | Yes  | R2 presigned PUT URL                 |
+| GET    | /api/users/:id          | No   | User profile + active listings       |
+
+---
+
+## Business Rules
+
+### Contact Gating
+```
+GET /api/items/:id
+  user = getCurrentUser(req)        // optional — no 401 on failure
+  IF user IS NULL THEN
+    return item WITHOUT phone/email
+  ELSE
+    return item WITH phone/email
+  END
+```
+
+### Listing Limit (categories: Vehículos, Bienes Raíces)
+```
+BEFORE createItem:
+  category = db.findOne(categoryId)
+  IF category.hasLimit THEN
+    count = COUNT active items by userId + categoryId
+    IF count >= category.freeLimit THEN
+      THROW "Free listing limit reached"
+    END
+  END
+```
+
+### Ownership Guard
+```
+BEFORE updateItem / deleteItem:
+  item = db.findOne(itemId)
+  IF item.userId !== req.user.id THEN
+    THROW 403 Forbidden
+  END
+```
+
+### Feed Search + Pagination
+```
+GET /api/items?q=iphone&categorySlug=electronics&cursor=<opaque>
+  q searches title + description with PostgreSQL ILIKE
+  results order by created_at DESC, id DESC
+  nextCursor encodes { createdAt, id } as base64url JSON
+```
+
+The cursor is intentionally opaque to the frontend. It matches the backend sort order and avoids unstable pagination caused by UUID-only cursors.
+
+---
+
+## Data Flow: Image Upload (R2)
+
+```
+1. User selects file in ImageUploader.tsx
+2. Frontend validates type + size (JPEG/PNG/WebP/HEIC, max 5 MB)
+3. Frontend: POST /api/uploads { contentType: "image/jpeg", size: 12345 }
+   → (proxied) → Express POST /api/uploads
+   → requireAuth
+   → upload.service validates type + size again server-side
+   → upload.service.getUploadUrl()
+       → r2.getPresignedUploadUrl() → signs a PUT URL (5 min expiry)
+   → return { uploadUrl, publicUrl, key }
+4. Frontend: PUT <file blob> directly to R2 uploadUrl
+   (never touches our server — direct browser → R2)
+5. Frontend stores publicUrl in form state
+6. On form submit: POST /api/items includes imageUrls: [publicUrl, ...]
+7. Backend: db.insert(item_images) with each url
+```
+
+---
+
+## Auth Flow (JWT + httpOnly cookie)
+
+```
+Register / Login:
+  POST body → bcrypt.hash / bcrypt.compare
+  → SignJWT({ id, email, role }, HS256, 7d)
+  → res.cookie('marketplace_token', token, { httpOnly, sameSite:lax })
+
+Protected request:
+  cookie → requireAuth middleware
+  → jwtVerify(token, JWT_SECRET)
+  → req.user = { id, email, role }
+
+Session recovery:
+  AuthProvider calls GET /api/auth/me on app load
+  backend verifies JWT and fetches active user from DB
+  sessionStorage is updated only after server verification
+
+Logout:
+  res.clearCookie('marketplace_token')
+```
+
+---
+
+## UI Design System
+
+- **Theme**: Minimalist light (OfferUp-inspired)
+- **Background**: `#f7f7f7` base, `#ffffff` surfaces
+- **Accent**: `#1BB99A` (teal/green) for CTAs, active states, logo
+- **Typography**: Inter (Google Fonts)
+- **Language**: All UI text in Spanish (es-MX locale)
+- **Category bar**: Underline tab navigation
+- **Cards**: Square image, bold price, single-line title, no borders
+
+---
+
+## Environment Variables
+
+### `backend/.env`
+```
+DATABASE_URL=postgresql://...@neon.tech/...
+JWT_SECRET=...                    # 32+ chars
+JWT_EXPIRES_IN=7d
+R2_ACCOUNT_ID=...
+R2_ACCESS_KEY_ID=...
+R2_SECRET_ACCESS_KEY=...
+R2_BUCKET_NAME=...
+R2_PUBLIC_URL=https://pub-xxx.r2.dev
+PORT=4000
+NODE_ENV=development
+```
+
+### `frontend/.env.local`
+```
+NEXT_PUBLIC_APP_URL=http://localhost:3000
+BACKEND_URL=http://localhost:4000    # used by Server Components for direct fetch
+NODE_ENV=development
+```
+
+---
+
+## Running Locally
+
+```bash
+# Terminal 1 — API server
+cd backend && npm run dev       # http://localhost:4000
+
+# Backend checks
+cd backend && npm test
+cd backend && npx tsc --noEmit
+
+# Terminal 2 — UI
+cd frontend && npm run dev      # http://localhost:3000
+
+# Frontend checks
+cd frontend && npm run lint
+cd frontend && npx tsc --noEmit
+```
+
+All `/api/*` requests from the browser are proxied by Next.js to port 4000.
+Server Components (SSR) call `BACKEND_URL/api/...` directly (server-to-server, no proxy needed).

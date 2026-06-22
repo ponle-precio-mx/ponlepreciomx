@@ -1,0 +1,1 @@
+CREATE INDEX "idx_items_feed_cursor" ON "items" USING btree ("status","created_at","id");

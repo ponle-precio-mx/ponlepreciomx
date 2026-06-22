@@ -1,0 +1,120 @@
+# Task Plan — Marketplace
+
+_Last updated: 2026-06-12_
+
+---
+
+## Phase 0 — Initialization ✅
+- [x] Explore workspace structure
+- [x] Create `/docs` directory and all 5 docs files
+- [x] Define schema (source of truth in `schema.md`)
+- [x] Finalize stack decisions
+
+---
+
+## Phase 1 — Blueprint ✅
+- [x] North Star defined: local flea-market style buy/sell platform
+- [x] MVP feature set locked (no chat, no payments, no notifications)
+- [x] Listing limit rules defined per category
+- [x] Contact gating rules defined
+- [x] `schema.md` finalized
+- [x] `architecture.md` finalized
+
+---
+
+## Phase 2 — Link (Connectivity) ✅
+- [x] Next.js 16 project initialized in `frontend/`
+- [x] Express 5 backend initialized in `backend/`
+- [x] Neon PostgreSQL connection configured (Drizzle + `@neondatabase/serverless`)
+- [x] `drizzle.config.ts` configured in `backend/`
+- [x] Initial migration applied (`drizzle-kit migrate`)
+- [x] 10 categories seeded (Spanish names, slug-stable)
+- [x] Cloudflare R2 bucket configured and credentials verified ✅
+
+---
+
+## Phase 3 — Architect (Backend) ✅
+- [x] Service layer implemented:
+  - `item.service.ts` — createItem, getItems, getItemById, updateItem, deleteItem
+  - `user.service.ts` — registerUser, loginUser, getUserById
+  - `favorite.service.ts` — addFavorite, removeFavorite, getFavorites
+  - `upload.service.ts` — getUploadUrl (R2 presigned PUT)
+- [x] Express route handlers (translated from Next.js Route Handlers):
+  - `auth.ts` — register, login, logout, me
+  - `items.ts` — CRUD
+  - `categories.ts` — list
+  - `favorites.ts` — get/add/remove
+  - `uploads.ts` — presigned URL
+  - `users.ts` — profile
+- [x] `requireAuth` Express middleware (JWT cookie validation)
+- [x] Listing-limit guard in `checkListingLimit()`
+- [x] Contact-gating in `getItemById()` (hides phone/email for unauthenticated viewers)
+- [x] CORS configured (allows `http://localhost:3000` + credentials)
+- [x] `/api/*` proxy in `next.config.ts` (frontend → backend, zero URL changes)
+
+---
+
+## Phase 4 — Stylize (Frontend) ✅
+- [x] Design system: minimalist OfferUp-inspired, light theme, teal accent `#1BB99A`
+- [x] Global CSS tokens in `globals.css` (Inter font, CSS variables)
+- [x] Layout components:
+  - `Navbar.tsx` — logo, search, auth buttons
+  - `CategoryBar.tsx` — underline-tab navigation
+  - `AuthProvider.tsx` — React context
+- [x] Feature components:
+  - `ListingCard.tsx` — image, price, title, meta, favorite toggle
+  - `ListingActions.tsx` — contact gate / save / edit
+  - `ImageUploader.tsx` — drag-drop → R2 presigned PUT
+- [x] Pages:
+  - `/` Feed — categories from API, listing grid
+  - `/listings/new` — full create form with image upload
+  - `/listings/[id]` — detail, seller card, contact gate
+  - `/users/[id]` — user profile + active listings
+  - `/favorites` — saved items (client-side)
+  - `/auth/login` + `/auth/register`
+  - `not-found.tsx` — 404
+- [x] Mobile-first responsive layout
+- [x] Full Spanish localization (es-MX) — all UI text, alerts, placeholders
+- [x] Category names in Spanish in DB (Electrónica, Muebles, Ropa, etc.)
+
+---
+
+## Architecture Refactor ✅ (2026-04-09)
+- [x] Separated frontend and backend into independent projects
+- [x] `frontend/` — pure Next.js UI, zero DB/server imports
+- [x] `backend/` — standalone Express API, zero Next.js imports
+- [x] Server Component pages updated to use `fetch()` instead of Drizzle directly
+- [x] R2 credentials verified end-to-end
+
+---
+
+## Review Hardening ✅ (2026-06-12)
+- [x] Restored lint/typecheck baseline
+- [x] Verified project files are valid UTF-8 and added `.editorconfig`
+- [x] Implemented `?q=` search against item title + description
+- [x] Added server-backed session recovery with `GET /api/auth/me`
+- [x] Hardened favorite mutation rollback and request validation
+- [x] Enforced image type + 5 MB upload limit on client and server
+- [x] Replaced UUID-only feed cursor with opaque `{ createdAt, id }` cursor
+- [x] Added feed cursor index migration
+- [x] Added backend `npm test` smoke/unit suite
+
+---
+
+## Phase 5 — Deployment 🔲 (Next)
+- [ ] Deploy `backend/` (Railway / Render / Vercel Serverless)
+- [ ] Deploy `frontend/` to Vercel
+- [ ] Set environment variables in both platforms
+- [ ] Configure R2 CORS to allow PUT from production frontend domain
+- [ ] Final end-to-end smoke test in production
+
+---
+
+## Backlog (post-MVP)
+- [ ] Listing edit page (`/listings/[id]/edit`)
+- [ ] Cursor-based pagination UI on feed (backend returns `nextCursor`)
+- [ ] Replace profile avatar `<img>` with `next/image`
+- [ ] ~~Chat / WebSockets~~ — not in MVP
+- [ ] ~~Notifications~~ — not in MVP
+- [ ] ~~Payments / Stripe~~ — not in MVP
+- [ ] ~~React Native app~~ — not in MVP
