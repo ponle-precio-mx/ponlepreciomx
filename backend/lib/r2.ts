@@ -22,7 +22,6 @@ export async function getPresignedUploadUrl(
   const command = new PutObjectCommand({
     Bucket: process.env.R2_BUCKET_NAME!,
     Key: key,
-    ContentType: contentType,
   });
 
   const uploadUrl = await getSignedUrl(r2, command, { expiresIn: 300 });

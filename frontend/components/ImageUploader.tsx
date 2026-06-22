@@ -34,7 +34,7 @@ export function ImageUploader({ value, onChange, maxFiles = 10 }: Props) {
       throw new Error(`[${res.status}] ${errData.error ?? "No se pudo obtener la URL de subida"}`);
     }
     const { uploadUrl, publicUrl } = await res.json();
-    const put = await fetch(uploadUrl, { method: "PUT", body: file, headers: { "Content-Type": file.type } });
+    const put = await fetch(uploadUrl, { method: "PUT", body: file });
     if (!put.ok) throw new Error(`R2 PUT falló: ${put.status} ${put.statusText}`);
     return publicUrl;
   };
