@@ -29,3 +29,26 @@ export async function getPresignedUploadUrl(
 
   return { uploadUrl, publicUrl, key };
 }
+
+export async function uploadObjectToR2(
+  body: Buffer,
+  contentType: string,
+  folder: string = "items"
+): Promise<{ publicUrl: string; key: string }> {
+  const ext = contentType.split("/")[1] ?? "jpg";
+  const key = `${folder}/${randomUUID()}.${ext}`;
+
+  const command = new PutObjectCommand({
+    Bucket: process.env.R2_BUCKET_NAME!,
+    Key: key,
+    Body: body,
+    ContentType: contentType,
+  });
+
+  await r2.send(command);
+
+  return {
+    publicUrl: `${process.env.R2_PUBLIC_URL}/${key}`,
+    key,
+  };
+}

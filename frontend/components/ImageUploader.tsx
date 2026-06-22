@@ -26,16 +26,14 @@ export function ImageUploader({ value, onChange, maxFiles = 10 }: Props) {
     }
     const res = await fetch("/api/uploads", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ contentType: file.type, size: file.size }),
+      headers: { "Content-Type": file.type },
+      body: file,
     });
     if (!res.ok) {
       const errData = await res.json().catch(() => ({ error: res.statusText }));
-      throw new Error(`[${res.status}] ${errData.error ?? "No se pudo obtener la URL de subida"}`);
+      throw new Error(`[${res.status}] ${errData.error ?? "No se pudo subir la imagen"}`);
     }
-    const { uploadUrl, publicUrl } = await res.json();
-    const put = await fetch(uploadUrl, { method: "PUT", body: file });
-    if (!put.ok) throw new Error(`R2 PUT falló: ${put.status} ${put.statusText}`);
+    const { publicUrl } = await res.json();
     return publicUrl;
   };
 
