@@ -1,5 +1,5 @@
-import { db } from "./index";
-import { categories } from "./schema";
+import { db } from "./index.js";
+import { categories } from "./schema.js";
 
 // Slugs stay in English (used in URLs) — only names & icons change
 const seedCategories = [
