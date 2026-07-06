@@ -20,7 +20,7 @@ export function Navbar() {
       <div className="container">
         <div className="navbar-top">
           <Link href="/" className="navbar-logo">
-            Nombre de la App
+            ProNSer
           </Link>
 
           <div className="navbar-search" style={{ display: "flex" }}>

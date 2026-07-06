@@ -35,7 +35,11 @@
 
 /* ── Base Reset ────────────────────────────────────────────── */
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
-html { scroll-behavior: smooth; }
+html {
+  scroll-behavior: smooth;
+  max-width: 100%;
+  overflow-x: hidden;
+}
 
 body {
   font-family: "Inter", system-ui, -apple-system, sans-serif;
@@ -44,6 +48,8 @@ body {
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
   min-height: 100vh;
+  max-width: 100%;
+  overflow-x: hidden;
 }
 
 a { color: inherit; text-decoration: none; }
@@ -58,6 +64,7 @@ button { font-family: inherit; cursor: pointer; }
 }
 @media (min-width: 640px)  { .container { padding: 0 1.5rem; } }
 @media (min-width: 1024px) { .container { padding: 0 2rem; } }
+@media (max-width: 420px)  { .container { padding: 0 0.75rem; } }
 
 /* ── Navbar ────────────────────────────────────────────────── */
 .navbar {
@@ -73,6 +80,7 @@ button { font-family: inherit; cursor: pointer; }
   align-items: center;
   gap: 1.5rem;
   padding: 0.75rem 0;
+  min-width: 0;
 }
 
 .navbar-logo {
@@ -80,13 +88,17 @@ button { font-family: inherit; cursor: pointer; }
   font-weight: 700;
   color: var(--accent);
   white-space: nowrap;
-  flex-shrink: 0;
+  flex-shrink: 1;
   letter-spacing: -0.02em;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .navbar-search {
   flex: 1;
   max-width: 560px;
+  min-width: 12rem;
 }
 
 .search-input-wrap {
@@ -125,6 +137,7 @@ button { font-family: inherit; cursor: pointer; }
   gap: 0.5rem;
   margin-left: auto;
   flex-shrink: 0;
+  min-width: 0;
 }
 
 .nav-icon-btn {
@@ -142,11 +155,70 @@ button { font-family: inherit; cursor: pointer; }
 }
 .nav-icon-btn:hover { color: var(--text-primary); background: var(--bg-base); }
 
+@media (max-width: 639px) {
+  .navbar-top {
+    flex-wrap: wrap;
+    gap: 0.65rem;
+    padding: 0.65rem 0;
+  }
+
+  .navbar-logo {
+    flex: 1 1 auto;
+    max-width: min(38vw, 12rem);
+    font-size: 1.35rem;
+  }
+
+  .navbar-actions {
+    flex: 0 1 auto;
+    gap: 0.35rem;
+    margin-left: 0;
+  }
+
+  .navbar-actions .btn {
+    padding: 0.42rem 0.7rem;
+    font-size: 0.78rem;
+  }
+
+  .navbar-search {
+    order: 3;
+    flex: 1 0 100%;
+    width: 100%;
+    max-width: none;
+    min-width: 0;
+  }
+
+  .search-input {
+    padding-top: 0.55rem;
+    padding-bottom: 0.55rem;
+    font-size: 0.85rem;
+  }
+}
+
+@media (max-width: 360px) {
+  .navbar-logo {
+    max-width: 100%;
+    font-size: 1.2rem;
+  }
+
+  .navbar-actions {
+    order: 2;
+    flex: 1 1 100%;
+    justify-content: flex-start;
+  }
+
+  .navbar-actions .btn {
+    padding-inline: 0.55rem;
+    font-size: 0.72rem;
+  }
+}
+
 /* ── Category Bar ──────────────────────────────────────────── */
 .category-bar {
   background: var(--white);
   border-bottom: 1px solid var(--border);
   overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
   scrollbar-width: none;
 }
 .category-bar::-webkit-scrollbar { display: none; }
@@ -155,7 +227,10 @@ button { font-family: inherit; cursor: pointer; }
   display: flex;
   gap: 0;
   padding: 0 1rem;
-  min-width: max-content;
+  width: max-content;
+  min-width: 100%;
+  max-width: none;
+  margin: 0;
 }
 
 .category-pill {
@@ -172,6 +247,7 @@ button { font-family: inherit; cursor: pointer; }
   cursor: pointer;
   transition: color var(--transition), border-color var(--transition);
   white-space: nowrap;
+  flex: 0 0 auto;
 }
 .category-pill:hover { color: var(--text-primary); }
 .category-pill.active {
@@ -230,13 +306,13 @@ button { font-family: inherit; cursor: pointer; }
 /* ── Listing Grid ──────────────────────────────────────────── */
 .listing-grid {
   display: grid;
-  grid-template-columns: repeat(2, 1fr);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 0.75rem;
   padding: 1rem 0 2rem;
 }
-@media (min-width: 640px)  { .listing-grid { grid-template-columns: repeat(3, 1fr); gap: 1rem; } }
-@media (min-width: 1024px) { .listing-grid { grid-template-columns: repeat(4, 1fr); } }
-@media (min-width: 1280px) { .listing-grid { grid-template-columns: repeat(5, 1fr); } }
+@media (min-width: 640px)  { .listing-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; } }
+@media (min-width: 1024px) { .listing-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@media (min-width: 1280px) { .listing-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
 
 /* ── Listing Card ──────────────────────────────────────────── */
 .listing-card {
@@ -248,6 +324,7 @@ button { font-family: inherit; cursor: pointer; }
   display: flex;
   flex-direction: column;
   border: 1px solid var(--border-light);
+  min-width: 0;
 }
 .listing-card:hover { box-shadow: var(--shadow-md); }
 
@@ -289,6 +366,7 @@ button { font-family: inherit; cursor: pointer; }
   padding: 0.625rem 0.625rem 0.75rem;
   flex: 1;
   display: flex; flex-direction: column; gap: 0.15rem;
+  min-width: 0;
 }
 .listing-card-price {
   font-size: 1rem;
@@ -310,6 +388,7 @@ button { font-family: inherit; cursor: pointer; }
   color: var(--text-muted);
   margin-top: 0.15rem;
   display: flex; align-items: center; gap: 0.25rem;
+  min-width: 0;
 }
 .listing-card-condition {
   position: absolute;
@@ -743,8 +822,76 @@ button { font-family: inherit; cursor: pointer; }
 .page-header {
   padding: 1.25rem 0 0.75rem;
   display: flex; align-items: center; justify-content: space-between; gap: 1rem;
+  min-width: 0;
 }
-.page-header h1 { font-size: 1.25rem; font-weight: 700; }
+.page-header h1 {
+  font-size: 1.25rem;
+  font-weight: 700;
+  min-width: 0;
+}
+
+@media (max-width: 639px) {
+  .category-list {
+    padding: 0 0.75rem;
+  }
+
+  .category-pill {
+    padding: 0.65rem 0.8rem;
+    font-size: 0.82rem;
+  }
+
+  .page-header {
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 0.75rem;
+    padding: 1rem 0 0.6rem;
+  }
+
+  .page-header h1 {
+    flex: 1 1 12rem;
+    font-size: 1.2rem;
+    line-height: 1.25;
+  }
+
+  #feed-post-btn {
+    flex: 0 0 auto;
+    padding-inline: 0.9rem;
+  }
+
+  .listing-grid {
+    gap: 0.65rem;
+    padding-top: 0.75rem;
+  }
+
+  .listing-card-body {
+    padding: 0.55rem;
+  }
+
+  .listing-card-price {
+    font-size: 0.95rem;
+  }
+
+  .listing-card-title {
+    font-size: 0.78rem;
+  }
+
+  .listing-card-meta {
+    align-items: flex-start;
+    flex-wrap: wrap;
+    font-size: 0.7rem;
+    line-height: 1.25;
+  }
+}
+
+@media (max-width: 360px) {
+  .page-header h1 {
+    flex-basis: 100%;
+  }
+
+  #feed-post-btn {
+    width: 100%;
+  }
+}
 
 /* ── Empty State ─────────────────────────────────────────────── */
 .empty-state {
