@@ -1,6 +1,6 @@
 # Progress Log — Marketplace
 
-_Last updated: 2026-06-12_
+_Last updated: 2026-07-07_
 
 ---
 
@@ -36,7 +36,7 @@ _Last updated: 2026-06-12_
   - `/favorites` Saved listings
   - `/auth/login` + `/auth/register`
 - [x] 404 page (`not-found.tsx`)
-- [x] Design system implemented: minimalist OfferUp-style, light theme, teal accent
+- [x] Design system implemented: minimalist OfferUp-style, light theme, current accent tokens
 - [x] All UI text translated to Spanish (es-MX)
 - [x] Category names updated to Spanish in DB (slugs kept in English)
 
@@ -88,6 +88,17 @@ _Last updated: 2026-06-12_
 - [x] Reworked feed pagination to use opaque `{ createdAt, id }` cursors
 - [x] Added `idx_items_feed_cursor` migration for feed ordering
 - [x] Added backend `npm test` smoke/unit suite using `node:test` + `tsx`
+
+---
+
+## 2026-07-07 — UI Theme Refresh ✅
+
+- [x] Updated `frontend/app/globals.css` accent tokens from teal to olive/navy:
+  - `--accent: #82ac18`
+  - `--accent-hover: #112f4b`
+  - `--accent-light: #82ac18`
+  - `--accent-border: #112f4b`
+- [x] Documentation refreshed to match the current design tokens.
 
 ---
 

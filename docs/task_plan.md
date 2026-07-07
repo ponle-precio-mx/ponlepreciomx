@@ -1,6 +1,6 @@
 # Task Plan — Marketplace
 
-_Last updated: 2026-06-12_
+_Last updated: 2026-07-07_
 
 ---
 
@@ -55,7 +55,7 @@ _Last updated: 2026-06-12_
 ---
 
 ## Phase 4 — Stylize (Frontend) ✅
-- [x] Design system: minimalist OfferUp-inspired, light theme, teal accent `#1BB99A`
+- [x] Design system: minimalist OfferUp-inspired, light theme, olive accent `#82AC18` with navy hover/border `#112F4B`
 - [x] Global CSS tokens in `globals.css` (Inter font, CSS variables)
 - [x] Layout components:
   - `Navbar.tsx` — logo, search, auth buttons

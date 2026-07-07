@@ -1,6 +1,6 @@
 # Findings — Competitive Research + Technical Decisions
 
-_Last updated: 2026-06-12_
+_Last updated: 2026-07-07_
 
 ---
 
@@ -31,7 +31,8 @@ _Last updated: 2026-06-12_
 |-------|-------|
 | Background | `#f7f7f7` |
 | Surface | `#ffffff` |
-| Accent | `#1BB99A` (teal) |
+| Accent | `#82AC18` (olive green) |
+| Accent hover / border | `#112F4B` (deep navy) |
 | Text primary | `#1a1a1a` |
 | Text muted | `#9ca3af` |
 | Font | Inter (Google Fonts) |

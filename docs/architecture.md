@@ -1,6 +1,6 @@
 # Architecture — Marketplace Platform
 
-_Last updated: 2026-06-12_
+_Last updated: 2026-07-07_
 
 ---
 
@@ -264,7 +264,8 @@ Logout:
 
 - **Theme**: Minimalist light (OfferUp-inspired)
 - **Background**: `#f7f7f7` base, `#ffffff` surfaces
-- **Accent**: `#1BB99A` (teal/green) for CTAs, active states, logo
+- **Accent**: `#82AC18` (olive green) for CTAs, active states, logo
+- **Accent hover/border**: `#112F4B` (deep navy)
 - **Typography**: Inter (Google Fonts)
 - **Language**: All UI text in Spanish (es-MX locale)
 - **Category bar**: Underline tab navigation
