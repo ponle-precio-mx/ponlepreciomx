@@ -1,5 +1,8 @@
 import { notFound } from "next/navigation";
 import { ListingCard } from "@/components/ListingCard";
+import { EmailVerificationPanel } from "@/components/EmailVerificationPanel";
+import { FollowProfilePanel } from "@/components/FollowProfilePanel";
+import { TrustBadges } from "@/components/TrustBadges";
 import Image from "next/image";
 
 const API = process.env.BACKEND_URL ?? "http://localhost:4000";
@@ -12,6 +15,8 @@ interface UserListing {
 }
 interface UserProfile {
   id: string; name: string; avatarUrl?: string | null; createdAt: string;
+  emailVerified?: boolean; phoneVerified?: boolean;
+  followersCount?: number; followingCount?: number;
   items?: UserListing[];
 }
 
@@ -52,8 +57,15 @@ export default async function UserProfilePage({ params }: { params: Promise<{ id
               <p style={{ color: "var(--text-secondary)", fontSize: "0.875rem", marginTop: "0.25rem" }}>
                 {listings.length} anuncio{listings.length !== 1 ? "s" : ""} activo{listings.length !== 1 ? "s" : ""}
               </p>
+              <TrustBadges emailVerified={user.emailVerified} phoneVerified={user.phoneVerified} />
             </div>
           </div>
+          <FollowProfilePanel
+            profileUserId={user.id}
+            initialFollowersCount={user.followersCount ?? 0}
+            followingCount={user.followingCount ?? 0}
+          />
+          <EmailVerificationPanel profileUserId={user.id} emailVerified={Boolean(user.emailVerified)} />
         </div>
       </div>
 

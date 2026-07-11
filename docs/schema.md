@@ -11,6 +11,9 @@ users
   ├── items (one user → many items)
   │     ├── item_images (one item → many images)
   │     └── favorites (many users ↔ many items)
+  ├── user_verification_tokens (one user → many verification attempts)
+  ├── user_follows.follower_id (users this account follows)
+  ├── user_follows.following_id (users following this account)
   └── favorites
 categories
   └── items (one category → many items)
@@ -29,11 +32,35 @@ categories
 | email        | varchar(255) | NOT NULL, UNIQUE                 | Login identifier              |
 | password_hash| text         | NOT NULL                         | bcrypt hash (12 rounds)       |
 | phone        | varchar(20)  | NULLABLE                         | Hidden from guests (gated)    |
+| email_verified_at | timestamp | NULLABLE                       | Trust badge; does not gate posting |
+| phone_verified_at | timestamp | NULLABLE                       | Reserved for future phone verification |
 | avatar_url   | text         | NULLABLE                         | Profile picture (R2 URL)      |
 | role         | enum         | NOT NULL, DEFAULT 'user'         | 'user' | 'admin'               |
 | is_active    | boolean      | NOT NULL, DEFAULT true           | Soft-disable account          |
 | created_at   | timestamp    | NOT NULL, DEFAULT now()          |                               |
 | updated_at   | timestamp    | NOT NULL, DEFAULT now()          |                               |
+
+---
+
+### `user_verification_tokens`
+
+Generic one-time verification challenges. Currently used for email verification; `type = phone` is reserved so phone verification can reuse the same lifecycle later.
+
+| Column       | Type         | Constraints                        | Notes                         |
+|-------------|--------------|------------------------------------|-------------------------------|
+| id          | uuid         | PRIMARY KEY, DEFAULT gen_random    |                               |
+| user_id     | uuid         | NOT NULL, FK → users.id ON DELETE CASCADE |                       |
+| type        | enum         | `email` \| `phone`                 | Phone is future-ready         |
+| target      | varchar(255) | NOT NULL                           | Email or phone being verified |
+| token_hash  | text         | NOT NULL                           | SHA-256 hash; raw token is never stored |
+| expires_at  | timestamp    | NOT NULL                           | Email links expire after 1 hour |
+| consumed_at | timestamp    | NULLABLE                           | Set after successful confirmation |
+| attempts    | integer      | NOT NULL, DEFAULT 0                | Reserved for code-based verification |
+| created_at  | timestamp    | NOT NULL, DEFAULT now()            |                               |
+
+**Indexes:**
+- `idx_user_verification_tokens_user_type` on `(user_id, type)`
+- `idx_user_verification_tokens_expires_at` on `(expires_at)`
 
 ---
 
@@ -133,6 +160,25 @@ categories
 
 ---
 
+### `user_follows`
+
+Directed user-to-user follow graph for profile follower/following counts.
+
+| Column       | Type      | Constraints                        | Notes                         |
+|-------------|-----------|------------------------------------|-------------------------------|
+| id          | uuid      | PRIMARY KEY, DEFAULT gen_random    |                               |
+| follower_id | uuid      | NOT NULL, FK → users.id ON DELETE CASCADE | User who follows       |
+| following_id| uuid      | NOT NULL, FK → users.id ON DELETE CASCADE | User being followed    |
+| created_at  | timestamp | NOT NULL, DEFAULT now()            |                               |
+
+**Constraints / Indexes:**
+- `idx_user_follows_follower_following` UNIQUE on `(follower_id, following_id)`
+- `idx_user_follows_follower_id` on `(follower_id)`
+- `idx_user_follows_following_id` on `(following_id)`
+- Self-follow is rejected in the service layer.
+
+---
+
 ## Drizzle Schema (TypeScript)
 
 ```typescript
@@ -186,12 +232,40 @@ export const users = pgTable('users', {
   email: varchar('email', { length: 255 }).notNull().unique(),
   passwordHash: text('password_hash').notNull(),
   phone: varchar('phone', { length: 20 }),
+  emailVerifiedAt: timestamp('email_verified_at'),
+  phoneVerifiedAt: timestamp('phone_verified_at'),
   avatarUrl: text('avatar_url'),
   role: userRoleEnum('role').notNull().default('user'),
   isActive: boolean('is_active').notNull().default(true),
   createdAt: timestamp('created_at').notNull().defaultNow(),
   updatedAt: timestamp('updated_at').notNull().defaultNow(),
 });
+
+export const userVerificationTokens = pgTable('user_verification_tokens', {
+  id: uuid('id').defaultRandom().primaryKey(),
+  userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  type: verificationTypeEnum('type').notNull(),
+  target: varchar('target', { length: 255 }).notNull(),
+  tokenHash: text('token_hash').notNull(),
+  expiresAt: timestamp('expires_at').notNull(),
+  consumedAt: timestamp('consumed_at'),
+  attempts: integer('attempts').notNull().default(0),
+  createdAt: timestamp('created_at').notNull().defaultNow(),
+}, (t) => ({
+  userTypeIdx: index('idx_user_verification_tokens_user_type').on(t.userId, t.type),
+  expiresAtIdx: index('idx_user_verification_tokens_expires_at').on(t.expiresAt),
+}));
+
+export const userFollows = pgTable('user_follows', {
+  id: uuid('id').defaultRandom().primaryKey(),
+  followerId: uuid('follower_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  followingId: uuid('following_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  createdAt: timestamp('created_at').notNull().defaultNow(),
+}, (t) => ({
+  followerFollowingIdx: uniqueIndex('idx_user_follows_follower_following').on(t.followerId, t.followingId),
+  followerIdIdx: index('idx_user_follows_follower_id').on(t.followerId),
+  followingIdIdx: index('idx_user_follows_following_id').on(t.followingId),
+}));
 
 export const categories = pgTable('categories', {
   id: uuid('id').defaultRandom().primaryKey(),
@@ -286,6 +360,26 @@ export const favorites = pgTable(
 export const usersRelations = relations(users, ({ many }) => ({
   items: many(items),
   favorites: many(favorites),
+  verificationTokens: many(userVerificationTokens),
+  following: many(userFollows, { relationName: 'following' }),
+  followers: many(userFollows, { relationName: 'followers' }),
+}));
+
+export const userVerificationTokensRelations = relations(userVerificationTokens, ({ one }) => ({
+  user: one(users, { fields: [userVerificationTokens.userId], references: [users.id] }),
+}));
+
+export const userFollowsRelations = relations(userFollows, ({ one }) => ({
+  follower: one(users, {
+    fields: [userFollows.followerId],
+    references: [users.id],
+    relationName: 'following',
+  }),
+  following: one(users, {
+    fields: [userFollows.followingId],
+    references: [users.id],
+    relationName: 'followers',
+  }),
 }));
 
 export const categoriesRelations = relations(categories, ({ many }) => ({
@@ -315,6 +409,10 @@ export const favoritesRelations = relations(favorites, ({ one }) => ({
 
 export type User = typeof users.$inferSelect;
 export type NewUser = typeof users.$inferInsert;
+export type UserVerificationToken = typeof userVerificationTokens.$inferSelect;
+export type NewUserVerificationToken = typeof userVerificationTokens.$inferInsert;
+export type UserFollow = typeof userFollows.$inferSelect;
+export type NewUserFollow = typeof userFollows.$inferInsert;
 
 export type Category = typeof categories.$inferSelect;
 export type NewCategory = typeof categories.$inferInsert;

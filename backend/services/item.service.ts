@@ -84,6 +84,8 @@ export async function getItemById(id: string, viewerId?: string | null) {
       user: {
         columns: {
           id: true, name: true, avatarUrl: true, createdAt: true,
+          emailVerifiedAt: true,
+          phoneVerifiedAt: true,
           phone: viewerId ? true : false,
           email: viewerId ? true : false,
           passwordHash: false, role: false, isActive: false, updatedAt: false,
@@ -94,7 +96,16 @@ export async function getItemById(id: string, viewerId?: string | null) {
   if (!item) return null;
   if (item.status !== "active") return null;
   await db.update(items).set({ views: (item.views ?? 0) + 1 }).where(eq(items.id, id));
-  return item;
+  return {
+    ...item,
+    user: {
+      ...item.user,
+      emailVerified: Boolean(item.user.emailVerifiedAt),
+      phoneVerified: Boolean(item.user.phoneVerifiedAt),
+      emailVerifiedAt: undefined,
+      phoneVerifiedAt: undefined,
+    },
+  };
 }
 
 export async function updateItem(userId: string, itemId: string, input: UpdateItemInput) {

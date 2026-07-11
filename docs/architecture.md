@@ -1,6 +1,6 @@
 # Architecture — Marketplace Platform
 
-_Last updated: 2026-07-07_
+_Last updated: 2026-07-10_
 
 ---
 
@@ -165,7 +165,12 @@ Drizzle ORM queries against Neon PostgreSQL. No raw SQL.
 | POST   | /api/favorites          | Yes  | Save listing                         |
 | DELETE | /api/favorites          | Yes  | Unsave listing                       |
 | POST   | /api/uploads            | Yes  | R2 presigned PUT URL                 |
-| GET    | /api/users/:id          | No   | User profile + active listings       |
+| POST   | /api/users/me/email-verification/start | Yes | Send Resend email verification link |
+| POST   | /api/users/email-verification/confirm | No | Confirm email verification token |
+| GET    | /api/users/:id/follow-status | Yes | Whether current user follows profile |
+| POST   | /api/users/:id/follow  | Yes  | Follow a user                       |
+| DELETE | /api/users/:id/follow  | Yes  | Unfollow a user                     |
+| GET    | /api/users/:id          | No   | User profile + active listings + trust badges + follow counts |
 
 ---
 
@@ -173,6 +178,42 @@ Drizzle ORM queries against Neon PostgreSQL. No raw SQL.
 
 ### Contact Gating
 ```
+
+### Email Verification Trust Badge
+```
+POST /api/users/me/email-verification/start
+  requireAuth
+  IF users.email_verified_at IS NULL THEN
+    create user_verification_tokens row with type = 'email'
+    send Resend email containing /auth/verify-email?token=...
+  END
+
+POST /api/users/email-verification/confirm
+  hash submitted token
+  find unconsumed, unexpired email token
+  set users.email_verified_at = now()
+  set token.consumed_at = now()
+```
+
+Email verification is currently a trust badge only. It does not block login, posting listings, or contacting sellers. Public profile and listing seller payloads expose `emailVerified` / `phoneVerified` booleans, not raw contact values.
+
+### User Follows
+```
+POST /api/users/:id/follow
+  requireAuth
+  reject self-follow
+  insert (follower_id = req.user.id, following_id = :id)
+  ignore duplicate follows via unique index
+
+DELETE /api/users/:id/follow
+  requireAuth
+  delete matching follow row
+
+GET /api/users/:id
+  include followersCount and followingCount
+```
+
+Following is a profile trust/social feature only. It does not affect feed ranking yet.
 GET /api/items/:id
   user = getCurrentUser(req)        // optional — no 401 on failure
   IF user IS NULL THEN
@@ -285,6 +326,9 @@ R2_ACCESS_KEY_ID=...
 R2_SECRET_ACCESS_KEY=...
 R2_BUCKET_NAME=...
 R2_PUBLIC_URL=https://pub-xxx.r2.dev
+RESEND_API_KEY=re_xxxxxxxxx
+RESEND_FROM_EMAIL=ProNSer <verify@yourdomain.com>
+FRONTEND_URL=http://localhost:3000
 PORT=4000
 NODE_ENV=development
 ```

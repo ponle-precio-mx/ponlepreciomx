@@ -1,6 +1,6 @@
 # Progress Log — Marketplace
 
-_Last updated: 2026-07-07_
+_Last updated: 2026-07-10_
 
 ---
 
@@ -99,6 +99,24 @@ _Last updated: 2026-07-07_
   - `--accent-light: #82ac18`
   - `--accent-border: #112f4b`
 - [x] Documentation refreshed to match the current design tokens.
+
+---
+
+## 2026-07-07 — Email Verification Trust Badge ✅
+
+- [x] Added email verification fields to `users` and a future-ready `user_verification_tokens` table.
+- [x] Added Resend-backed email verification start/confirm endpoints.
+- [x] Added owner-only profile verification controls and public trust badges.
+- [x] Kept verification as a trust badge only; posting/login flows are not blocked.
+
+---
+
+## 2026-07-10 — User Follow Counts ✅
+
+- [x] Added `user_follows` join table for directed follows.
+- [x] Added follow, unfollow, and follow-status API endpoints.
+- [x] Added `Seguidores` and `Siguiendo` counts to user profiles.
+- [x] Added a profile follow button for authenticated viewers.
 
 ---
 

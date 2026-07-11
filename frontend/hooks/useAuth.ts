@@ -2,7 +2,13 @@
 import { createContext, useContext, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 
-interface AuthUser { id: string; name: string; email: string; }
+interface AuthUser {
+  id: string;
+  name: string;
+  email: string;
+  emailVerified?: boolean;
+  phoneVerified?: boolean;
+}
 interface AuthCtx { user: AuthUser | null; loading: boolean; setUser: (u: AuthUser | null) => void; logout: () => void; }
 
 export const AuthContext = createContext<AuthCtx>({

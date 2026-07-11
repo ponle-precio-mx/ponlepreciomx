@@ -3,12 +3,17 @@ import Image from "next/image";
 import Link from "next/link";
 import { formatPrice, timeAgo } from "@/lib/utils";
 import { ListingActions } from "@/components/ListingActions";
+import { TrustBadges } from "@/components/TrustBadges";
 
 const API = process.env.BACKEND_URL ?? "http://localhost:4000";
 
 interface ItemImage { id: string; url: string; order: number; }
 interface Category { id: string; name: string; slug: string; icon?: string | null; }
-interface Seller { id: string; name: string; avatarUrl?: string | null; createdAt: string; phone?: string | null; email?: string | null; }
+interface Seller {
+  id: string; name: string; avatarUrl?: string | null; createdAt: string;
+  phone?: string | null; email?: string | null;
+  emailVerified?: boolean; phoneVerified?: boolean;
+}
 interface Item {
   id: string; title: string; description?: string | null;
   price: string; priceType: string; condition: string;
@@ -146,6 +151,7 @@ export default async function ListingDetailPage({ params }: { params: Promise<{ 
                   <span aria-hidden="true">★★★★★</span>
                   <span>(0)</span>
                 </div>
+                <TrustBadges emailVerified={item.user.emailVerified} phoneVerified={item.user.phoneVerified} />
               </div>
             </div>
             <ListingActions item={item} variant="contact" />

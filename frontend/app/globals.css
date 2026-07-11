@@ -1054,6 +1054,94 @@ button {
   overflow: hidden;
 }
 
+.profile-social-panel {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  margin-top: 1.25rem;
+  flex-wrap: wrap;
+}
+.profile-social-stats {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+.profile-social-stats div {
+  display: flex;
+  flex-direction: column;
+  min-width: 72px;
+}
+.profile-social-stats strong {
+  color: var(--accent-hover);
+  font-size: 1.05rem;
+  line-height: 1.1;
+}
+.profile-social-stats span {
+  color: var(--text-secondary);
+  font-size: 0.82rem;
+}
+
+.profile-verification-panel {
+  margin-top: 1.25rem;
+  max-width: 520px;
+  background: var(--bg-base);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 1rem;
+}
+.profile-verification-panel h2 {
+  font-size: 1rem;
+  font-weight: 700;
+  margin-bottom: 0.25rem;
+}
+.profile-verification-panel p {
+  color: var(--text-secondary);
+  font-size: 0.86rem;
+}
+.profile-verification-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-top: 0.9rem;
+  flex-wrap: wrap;
+}
+.profile-verification-message {
+  margin-top: 0.75rem;
+  color: var(--accent-hover);
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+
+.trust-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.55rem;
+}
+.trust-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  color: var(--text-secondary);
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+.trust-badge.verified {
+  color: var(--accent-hover);
+}
+.trust-badge-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.45rem;
+  height: 1.45rem;
+  border-radius: 50%;
+  background: var(--accent-light);
+  color: #fff;
+  font-size: 0.78rem;
+}
+
 /* ── Page Header ─────────────────────────────────────────────── */
 .page-header {
   padding: 1.25rem 0 0.75rem;

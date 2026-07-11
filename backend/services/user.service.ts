@@ -1,6 +1,6 @@
 import { db } from "../db/index.js";
-import { users } from "../db/schema.js";
-import { eq } from "drizzle-orm";
+import { userFollows, users } from "../db/schema.js";
+import { and, count, eq } from "drizzle-orm";
 import bcrypt from "bcryptjs";
 import type { RegisterInput } from "../lib/validators.js";
 
@@ -28,16 +28,72 @@ export async function loginUser(email: string, password: string) {
 export async function getSessionUserById(id: string) {
   const user = await db.query.users.findFirst({
     where: eq(users.id, id),
-    columns: { id: true, email: true, name: true, isActive: true },
+    columns: { id: true, email: true, name: true, isActive: true, emailVerifiedAt: true, phoneVerifiedAt: true },
   });
   if (!user?.isActive) return null;
-  return { id: user.id, email: user.email, name: user.name };
+  return {
+    id: user.id,
+    email: user.email,
+    name: user.name,
+    emailVerified: Boolean(user.emailVerifiedAt),
+    phoneVerified: Boolean(user.phoneVerifiedAt),
+  };
 }
 
 export async function getUserById(id: string) {
-  return db.query.users.findFirst({
-    where: eq(users.id, id),
-    columns: { passwordHash: false },
-    with: { items: { where: (i, { eq }) => eq(i.status, "active"), orderBy: (i, { desc }) => desc(i.createdAt), with: { images: { limit: 1 } } } },
+  const [user, followersCountRow, followingCountRow] = await Promise.all([
+    db.query.users.findFirst({
+      where: eq(users.id, id),
+      columns: {
+        id: true,
+        name: true,
+        avatarUrl: true,
+        createdAt: true,
+        emailVerifiedAt: true,
+        phoneVerifiedAt: true,
+      },
+      with: { items: { where: (i, { eq }) => eq(i.status, "active"), orderBy: (i, { desc }) => desc(i.createdAt), with: { images: { limit: 1 } } } },
+    }),
+    db.select({ value: count() }).from(userFollows).where(eq(userFollows.followingId, id)),
+    db.select({ value: count() }).from(userFollows).where(eq(userFollows.followerId, id)),
+  ]);
+  if (!user) return null;
+  return {
+    ...user,
+    emailVerified: Boolean(user.emailVerifiedAt),
+    phoneVerified: Boolean(user.phoneVerifiedAt),
+    followersCount: Number(followersCountRow[0]?.value ?? 0),
+    followingCount: Number(followingCountRow[0]?.value ?? 0),
+    emailVerifiedAt: undefined,
+    phoneVerifiedAt: undefined,
+  };
+}
+
+export async function followUser(followerId: string, followingId: string) {
+  if (followerId === followingId) throw new Error("No puedes seguirte a ti mismo.");
+
+  const target = await db.query.users.findFirst({
+    where: eq(users.id, followingId),
+    columns: { id: true, isActive: true },
   });
+  if (!target?.isActive) throw new Error("Usuario no encontrado.");
+
+  await db.insert(userFollows)
+    .values({ followerId, followingId })
+    .onConflictDoNothing();
+}
+
+export async function unfollowUser(followerId: string, followingId: string) {
+  await db.delete(userFollows).where(
+    and(eq(userFollows.followerId, followerId), eq(userFollows.followingId, followingId))
+  );
+}
+
+export async function isFollowingUser(followerId: string, followingId: string) {
+  if (followerId === followingId) return false;
+  const follow = await db.query.userFollows.findFirst({
+    where: and(eq(userFollows.followerId, followerId), eq(userFollows.followingId, followingId)),
+    columns: { id: true },
+  });
+  return Boolean(follow);
 }

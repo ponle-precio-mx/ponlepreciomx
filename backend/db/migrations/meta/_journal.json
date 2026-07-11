@@ -15,6 +15,20 @@
       "when": 1781311308373,
       "tag": "0001_stormy_red_shift",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1783467669275,
+      "tag": "0002_lucky_dracula",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1783723236817,
+      "tag": "0003_watery_onslaught",
+      "breakpoints": true
     }
   ]
 }

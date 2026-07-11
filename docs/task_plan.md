@@ -1,6 +1,6 @@
 # Task Plan — Marketplace
 
-_Last updated: 2026-07-07_
+_Last updated: 2026-07-10_
 
 ---
 
@@ -76,6 +76,8 @@ _Last updated: 2026-07-07_
 - [x] Mobile-first responsive layout
 - [x] Full Spanish localization (es-MX) — all UI text, alerts, placeholders
 - [x] Category names in Spanish in DB (Electrónica, Muebles, Ropa, etc.)
+- [x] Email verification trust badge on user profiles and listing seller cards
+- [x] User follow button plus `Seguidores` / `Siguiendo` counts on profiles
 
 ---
 
