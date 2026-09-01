@@ -471,17 +471,17 @@ export type NewFavorite = typeof favorites.$inferInsert;
 ## Migration Strategy
 
 ```bash
-# Generate migration (dev)
-npx drizzle-kit generate
+# Generate migration (loads backend/.env)
+npm run db:generate
 
-# Apply migration (dev)
-npx drizzle-kit migrate
+# Apply committed migrations
+npm run db:migrate
 
 # Inspect DB visually
-npx drizzle-kit studio
+npm run db:studio
 
 # NEVER in production:
-# npx drizzle-kit push  ← destructive, skips migration files
+# npx drizzle-kit push  ← skips the committed migration workflow
 ```
 
 ---

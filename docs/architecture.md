@@ -9,7 +9,7 @@ _Last updated: 2026-08-31_
 ```
 ┌─────────────────────────────────────────────────────────────┐
 │                        Client (Browser)                      │
-│              Next.js 16 App Router  (frontend/)              │
+│            Next.js 15.3.9 App Router  (frontend/)            │
 │         React pages · components · CSS · hooks               │
 └────────────────────────┬────────────────────────────────────┘
                          │  /api/*  (proxied by next.config.ts rewrites)
@@ -25,7 +25,7 @@ _Last updated: 2026-08-31_
 └─────────────────────┘              └───────────────────┘
 ```
 
-> **API Proxy**: The Next.js frontend rewrites `/api/*` → `http://localhost:4000/api/*`.
+> **API Proxy**: The Next.js frontend rewrites `/api/*` to `${BACKEND_URL}/api/*`, falling back to `http://localhost:4000/api/*` locally.
 > This means all `fetch('/api/...')` calls in pages/hooks work unchanged — no absolute URLs needed.
 
 ---
@@ -42,8 +42,9 @@ Marketplace/
 │   │       ├── items.ts         ← GET/POST /api/items, GET/PATCH/DELETE /api/items/:id
 │   │       ├── categories.ts    ← GET /api/categories
 │   │       ├── favorites.ts     ← GET/POST/DELETE /api/favorites
-│   │       ├── uploads.ts       ← POST /api/uploads  (R2 presigned URL)
-│   │       └── users.ts         ← GET /api/users/:id
+│   │       ├── uploads.ts       ← authenticated image upload to R2
+│   │       ├── users.ts         ← profiles, verification, follow/unfollow
+│   │       └── services.ts      ← public services + owner editor
 │   ├── lib/
 │   │   ├── auth.ts              ← JWT sign/verify, Express cookie helpers, requireAuth middleware
 │   │   ├── feedCursor.ts        ← Opaque feed cursor encode/decode helpers
@@ -53,19 +54,20 @@ Marketplace/
 │   │   ├── item.service.ts      ← createItem, getItems, getItemById, updateItem, deleteItem
 │   │   ├── user.service.ts      ← registerUser, loginUser, getUserById
 │   │   ├── favorite.service.ts  ← addFavorite, removeFavorite, getFavorites
-│   │   └── upload.service.ts    ← getUploadUrl (wraps r2.getPresignedUploadUrl)
+│   │   ├── upload.service.ts    ← validates and uploads images to R2
+│   │   └── service.service.ts   ← service listing, detail, and owner updates
 │   ├── db/
 │   │   ├── index.ts             ← Drizzle client (Neon serverless)
 │   │   ├── schema.ts            ← Source of truth for all tables
 │   │   └── seed.ts              ← Seeds 10 Spanish categories
-│   ├── drizzle/                 ← SQL migration files
+│   ├── db/migrations/           ← SQL migrations + Drizzle snapshots
 │   ├── drizzle.config.ts
 │   ├── tests/                   ← node:test smoke/unit tests
 │   ├── package.json
 │   ├── tsconfig.json
 │   └── .env                     ← Server secrets (DATABASE_URL, JWT_SECRET, R2_*, PORT)
 │
-├── frontend/                    ← Next.js 16 UI — zero DB/server deps
+├── frontend/                    ← Next.js 15.3.9 UI — zero DB/server deps
 │   ├── app/
 │   │   ├── layout.tsx           ← Root layout, lang="es", AuthProvider
 │   │   ├── page.tsx             ← Feed (fetches /api/categories + /api/items)
@@ -79,13 +81,17 @@ Marketplace/
 │   │   │   └── [id]/page.tsx   ← Listing detail (fetches /api/items/:id)
 │   │   ├── users/
 │   │   │   └── [id]/page.tsx   ← User profile (fetches /api/users/:id)
+│   │   ├── services/
+│   │   │   ├── page.tsx         ← Public service list/detail
+│   │   │   └── manage/page.tsx  ← Assigned provider editor
 │   │   └── favorites/page.tsx   ← Saved listings (client-side, /api/favorites)
 │   ├── components/
 │   │   ├── Navbar.tsx           ← Logo, search, auth buttons
 │   │   ├── CategoryBar.tsx      ← Underline-tab category navigation
 │   │   ├── ListingCard.tsx      ← Card with image, price, title, favorite toggle
 │   │   ├── ListingActions.tsx   ← Contact gate / favorite / edit buttons
-│   │   ├── ImageUploader.tsx    ← Drag-drop uploader → R2 presigned URL
+│   │   ├── ImageUploader.tsx    ← Drag-drop uploader through backend → R2
+│   │   ├── EditServiceButton.tsx ← Owner-only service edit action
 │   │   └── AuthProvider.tsx     ← React context for auth state
 │   ├── hooks/
 │   │   └── useAuth.ts           ← AuthContext consumer + provider logic
@@ -164,7 +170,7 @@ Drizzle ORM queries against Neon PostgreSQL. No raw SQL.
 | GET    | /api/favorites          | Yes  | User's saved listings                |
 | POST   | /api/favorites          | Yes  | Save listing                         |
 | DELETE | /api/favorites          | Yes  | Unsave listing                       |
-| POST   | /api/uploads            | Yes  | R2 presigned PUT URL                 |
+| POST   | /api/uploads            | Yes  | Validate and upload image to R2      |
 | GET    | /api/services           | No   | List active service profiles (q/category filters) |
 | GET    | /api/services/:id       | No   | Active service profile detail        |
 | GET    | /api/services/me        | Yes  | Current user's assigned service profile |
@@ -241,6 +247,8 @@ PATCH /api/services/me
 
 Services are manually enabled by the platform team. A user can have at most one service profile, enforced by a unique index on `service_profiles.user_id`. Billing is recorded as future-ready metadata with `monthly_fee_cents`, but payment collection is not automated yet. Providers can upload a service-specific logo; public cards fall back to the account avatar when no logo is configured. Public service cards show contact actions as direct `Llamame` and `WhatsApp` links.
 
+The public user profile includes the active service card. Its `Editar` action is rendered only when the authenticated user owns that profile and routes to `/services/manage`. Draft and paused services remain editable through `/services/manage` but are not returned by public profile/service queries.
+
 ### Listing Limit (categories: Vehículos, Bienes Raíces)
 ```
 BEFORE createItem:
@@ -277,21 +285,16 @@ The cursor is intentionally opaque to the frontend. It matches the backend sort 
 ## Data Flow: Image Upload (R2)
 
 ```
-1. User selects file in ImageUploader.tsx
-2. Frontend validates type + size (JPEG/PNG/WebP/HEIC, max 5 MB)
-3. Frontend: POST /api/uploads { contentType: "image/jpeg", size: 12345 }
-   → (proxied) → Express POST /api/uploads
-   → requireAuth
-   → upload.service validates type + size again server-side
-   → upload.service.getUploadUrl()
-       → r2.getPresignedUploadUrl() → signs a PUT URL (5 min expiry)
-   → return { uploadUrl, publicUrl, key }
-4. Frontend: PUT <file blob> directly to R2 uploadUrl
-   (never touches our server — direct browser → R2)
-5. Frontend stores publicUrl in form state
-6. On form submit: POST /api/items includes imageUrls: [publicUrl, ...]
-7. Backend: db.insert(item_images) with each url
+1. User selects a file in `ImageUploader.tsx`.
+2. Frontend validates type and size (JPEG/PNG/WebP/HEIC, max 5 MB).
+3. Frontend sends the raw file to `POST /api/uploads` with its image content type.
+4. Express authenticates the user and parses the request with a 5 MB raw-body limit.
+5. `upload.service.ts` validates the file again and uploads it server-side to R2.
+6. Backend returns `{ publicUrl, key }`; the frontend stores `publicUrl` in form state.
+7. Listing forms save URLs in `item_images`; service forms save a logo URL and newline-separated project image URLs in `service_profiles`.
 ```
+
+The backend-mediated upload avoids browser-to-R2 CORS and signed-URL inconsistencies. R2 credentials remain server-only.
 
 ---
 

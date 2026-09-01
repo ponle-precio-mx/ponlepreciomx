@@ -23,7 +23,7 @@ _Last updated: 2026-08-31_
 ---
 
 ## Phase 2 — Link (Connectivity) ✅
-- [x] Next.js 16 project initialized in `frontend/`
+- [x] Next.js 15.3.9 project initialized in `frontend/`
 - [x] Express 5 backend initialized in `backend/`
 - [x] Neon PostgreSQL connection configured (Drizzle + `@neondatabase/serverless`)
 - [x] `drizzle.config.ts` configured in `backend/`
@@ -38,14 +38,16 @@ _Last updated: 2026-08-31_
   - `item.service.ts` — createItem, getItems, getItemById, updateItem, deleteItem
   - `user.service.ts` — registerUser, loginUser, getUserById
   - `favorite.service.ts` — addFavorite, removeFavorite, getFavorites
-  - `upload.service.ts` — getUploadUrl (R2 presigned PUT)
+  - `upload.service.ts` — image validation and server-mediated R2 upload
+  - `service.service.ts` — public service queries and owner updates
 - [x] Express route handlers (translated from Next.js Route Handlers):
   - `auth.ts` — register, login, logout, me
   - `items.ts` — CRUD
   - `categories.ts` — list
   - `favorites.ts` — get/add/remove
-  - `uploads.ts` — presigned URL
+  - `uploads.ts` — authenticated image upload
   - `users.ts` — profile
+  - `services.ts` — public service routes and assigned-owner editor
 - [x] `requireAuth` Express middleware (JWT cookie validation)
 - [x] Listing-limit guard in `checkListingLimit()`
 - [x] Contact-gating in `getItemById()` (hides phone/email for unauthenticated viewers)
@@ -64,7 +66,7 @@ _Last updated: 2026-08-31_
 - [x] Feature components:
   - `ListingCard.tsx` — image, price, title, meta, favorite toggle
   - `ListingActions.tsx` — contact gate / save / edit
-  - `ImageUploader.tsx` — drag-drop → R2 presigned PUT
+  - `ImageUploader.tsx` — drag-drop → backend → R2
 - [x] Pages:
   - `/` Feed — categories from API, listing grid
   - `/listings/new` — full create form with image upload
@@ -82,6 +84,8 @@ _Last updated: 2026-08-31_
   - `/services` public list/detail page
   - `/services/manage` assigned-owner editor
   - public profile card for users with an active service profile
+  - provider-managed logo plus project images
+  - owner-only `Editar` action from the public profile
   - `Llamame` and `WhatsApp` contact actions
   - one service profile per account
 
@@ -109,12 +113,13 @@ _Last updated: 2026-08-31_
 
 ---
 
-## Phase 5 — Deployment 🔲 (Next)
-- [ ] Deploy `backend/` (Railway / Render / Vercel Serverless)
-- [ ] Deploy `frontend/` to Vercel
-- [ ] Set environment variables in both platforms
-- [ ] Configure R2 CORS to allow PUT from production frontend domain
-- [ ] Final end-to-end smoke test in production
+## Phase 5 — Deployment (In Progress)
+- [x] Deploy `backend/` to Render
+- [x] Deploy `frontend/` to Vercel
+- [x] Set core environment variables in both platforms
+- [x] Replace direct browser-to-R2 PUT uploads with backend-mediated uploads
+- [ ] Redeploy the latest `main` commit on Render and Vercel
+- [ ] Run the final services and image-upload smoke test in production
 
 ---
 

@@ -10,13 +10,13 @@ _Last updated: 2026-08-31_
 - [x] Research completed: OfferUp + Facebook Marketplace patterns studied
 - [x] Stack finalized: Next.js, Express, Drizzle ORM, Neon, JWT, Cloudflare R2
 - [x] All 5 `/docs` files created
-- [x] Drizzle schema defined (5 tables, 4 enums) — `schema.md` is source of truth
+- [x] Drizzle schema defined (currently 8 tables and 6 enums) — `schema.md` is source of truth
 
 ---
 
 ## 2026-04-01 — Phase 1+2: Blueprint + Link ✅
 
-- [x] Next.js 16 project initialized in `frontend/`
+- [x] Next.js 15.3.9 project initialized in `frontend/`
 - [x] Drizzle schema applied to Neon via `drizzle-kit migrate`
 - [x] 10 categories seeded (Spanish names, slugs in English for URLs)
 - [x] Cloudflare R2 bucket (`testmercadify`) configured
@@ -130,6 +130,8 @@ _Last updated: 2026-08-31_
 - [x] Added a provider-managed service logo/image with the account avatar as fallback.
 - [x] Added a public profile service card with an owner-only edit button when a user has an active service profile.
 - [x] Added navbar `En venta` / `Servicios` tabs and route-aware search.
+- [x] Added and applied migrations `0004` (service profiles) and `0005` (service logo URL).
+- [x] Profile pages now reserve `notFound()` for real backend 404 responses instead of masking server errors.
 
 ---
 
@@ -137,11 +139,11 @@ _Last updated: 2026-08-31_
 
 | Component         | Status           | URL                        |
 |-------------------|------------------|----------------------------|
-| Frontend (Next.js)| ✅ Running       | http://localhost:3000       |
-| Backend (Express) | ✅ Running       | http://localhost:4000       |
+| Frontend (Next.js 15.3.9) | ✅ Deployed | https://pronser.vercel.app |
+| Backend (Express) | ✅ Deployed on Render | Production API service |
 | Database (Neon)   | ✅ Connected     | Neon PostgreSQL (us-west-2) |
 | Storage (R2)      | ✅ Credentials verified | `testmercadify` bucket |
-| API Proxy         | ✅ Working       | /api/* → localhost:4000     |
+| API Proxy         | ✅ Environment-aware | `/api/*` → `BACKEND_URL` |
 | Backend tests     | ✅ Passing       | `npm test` in `backend/`    |
 
 ---
@@ -149,13 +151,13 @@ _Last updated: 2026-08-31_
 ## Next Steps
 
 ### Phase 5 — Deployment
-- [ ] Deploy `backend/` to Railway or Render (or Vercel Serverless)
-- [ ] Deploy `frontend/` to Vercel
-- [ ] Set all environment variables in deployment platform
+- [x] Deploy `backend/` to Render
+- [x] Deploy `frontend/` to Vercel
+- [x] Set core environment variables in deployment platforms
   - Backend: `DATABASE_URL`, `JWT_SECRET`, `R2_*`, `FRONTEND_URL`
   - Frontend: `BACKEND_URL` (production backend URL), `NEXT_PUBLIC_APP_URL`
-- [ ] Configure Cloudflare R2 CORS policy to allow PUT from production domain
-- [ ] Final end-to-end smoke test (register → post listing → upload image → view listing)
+- [x] Route image uploads through the backend to avoid browser-to-R2 CORS failures
+- [ ] Final end-to-end smoke test after the services redeploy
 
 ### Open Items
 - [ ] Listing edit page (`/listings/[id]/edit`) — route exists in `ListingActions.tsx` but page not built

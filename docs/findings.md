@@ -60,6 +60,8 @@ _Last updated: 2026-08-31_
 - Service profiles are manually assigned by the platform team for now; this supports the planned monthly services fee without adding payment automation yet.
 - A unique `service_profiles.user_id` index enforces one service per account.
 - Public service details use `Llamame` and `WhatsApp` actions instead of quote requests.
+- Providers manage a service-specific logo and project images; the account avatar is the logo fallback.
+- Owners can open `/services/manage` from the service card on their own public profile.
 
 ---
 
@@ -78,16 +80,16 @@ Limit enforced server-side in `checkListingLimit()` before any INSERT.
 
 | Concern | Choice | Reason |
 |---------|--------|--------|
-| Frontend framework | Next.js 16 (App Router) | SSR + ISR + Server Components |
+| Frontend framework | Next.js 15.3.9 (App Router) | SSR + ISR + Server Components |
 | Backend framework | Express 5 | Minimal, well-understood, TypeScript-friendly |
 | ORM | Drizzle ORM | Type-safe, zero overhead, TS-first, great DX |
 | Database | Neon PostgreSQL | Serverless, branching, Vercel-friendly |
 | Auth | Custom JWT + bcryptjs | Full control, httpOnly cookie, no vendor lock-in |
-| Storage | Cloudflare R2 | S3-compatible, zero egress fees, presigned PUT |
+| Storage | Cloudflare R2 | S3-compatible object storage with public image URLs |
 | Validation | Zod | Runtime + compile-time, used in both backend layers |
 | CSS | Vanilla CSS (custom design system) | Maximum control, no Tailwind overhead |
 | Monorepo structure | `frontend/` + `backend/` as separate Node projects | Clean separation of concerns |
-| Deployment target | Frontend → Vercel, Backend → Railway/Render | Platform best-match per project type |
+| Deployment target | Frontend → Vercel, Backend → Render | Current production topology |
 
 ---
 
@@ -107,14 +109,15 @@ Originally the project was a Next.js monolith with API routes colocated in `app/
 - Zero duplication — one URL pattern for both execution environments
 
 ### R2 Image Upload flow (browser-direct)
-Images never touch our Express server:
+Images are uploaded through the Express server:
 ```
 Browser validates file type + size
-Browser → POST /api/uploads { contentType, size } → Express validates again and generates presigned PUT URL (5 min TTL)
-Browser → PUT <file> directly to R2 signed URL (no backend involvement)
-Browser stores publicUrl → included in POST /api/items payload
+Browser → POST /api/uploads with raw image body
+Express authenticates and validates type + 5 MB limit
+Express → R2 using server-only credentials
+Browser stores returned publicUrl in the listing or service form
 ```
-This keeps our server stateless and image bandwidth free.
+This removes browser-to-R2 CORS and presigned-request compatibility problems. The tradeoff is that image bytes pass through the backend.
 
 ### Feed search and cursor pagination
 - `GET /api/items?q=` searches `items.title` and `items.description` with PostgreSQL `ILIKE`.
