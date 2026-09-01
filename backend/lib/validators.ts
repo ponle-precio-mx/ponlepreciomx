@@ -45,9 +45,36 @@ export const itemFiltersSchema = z.object({
   limit: z.coerce.number().min(1).max(50).default(24),
 });
 
+export const serviceFiltersSchema = z.object({
+  q: z.preprocess(
+    (value) => (typeof value === "string" && value.trim() ? value.trim() : undefined),
+    z.string().max(100).optional()
+  ),
+  category: z.string().max(120).optional(),
+});
+
+export const updateServiceProfileSchema = z.object({
+  businessName: z.string().min(2).max(140).optional(),
+  category: z.string().min(2).max(120).optional(),
+  logoUrl: z.string().url().optional().nullable(),
+  headline: z.string().max(180).optional().nullable(),
+  description: z.string().max(5000).optional().nullable(),
+  skills: z.string().max(1000).optional().nullable(),
+  projectImageUrls: z.string().max(4000).optional().nullable(),
+  startingPrice: z.number().min(0).optional().nullable(),
+  pricingUnit: z.string().min(1).max(40).optional(),
+  phone: z.string().max(20).optional().nullable(),
+  whatsapp: z.string().max(20).optional().nullable(),
+  location: z.string().max(200).optional().nullable(),
+  yearsInBusiness: z.number().int().min(0).max(150).optional().nullable(),
+  responseTime: z.string().max(120).optional().nullable(),
+});
+
 export type RegisterInput = z.infer<typeof registerSchema>;
 export type LoginInput = z.infer<typeof loginSchema>;
 export type EmailVerificationConfirmInput = z.infer<typeof emailVerificationConfirmSchema>;
 export type CreateItemInput = z.infer<typeof createItemSchema>;
 export type UpdateItemInput = z.infer<typeof updateItemSchema>;
 export type ItemFilters = z.infer<typeof itemFiltersSchema>;
+export type ServiceFilters = z.infer<typeof serviceFiltersSchema>;
+export type UpdateServiceProfileInput = z.infer<typeof updateServiceProfileSchema>;

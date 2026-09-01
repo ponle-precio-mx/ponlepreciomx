@@ -9,6 +9,7 @@ export const itemStatusEnum = pgEnum('item_status', ['active', 'sold', 'deleted'
 export const itemConditionEnum = pgEnum('item_condition', ['new', 'like_new', 'good', 'fair', 'poor']);
 export const priceTypeEnum = pgEnum('price_type', ['fixed', 'negotiable', 'free']);
 export const verificationTypeEnum = pgEnum('verification_type', ['email', 'phone']);
+export const serviceStatusEnum = pgEnum('service_status', ['draft', 'active', 'paused']);
 
 export const users = pgTable('users', {
   id: uuid('id').defaultRandom().primaryKey(),
@@ -49,6 +50,38 @@ export const userFollows = pgTable('user_follows', {
   followerFollowingIdx: uniqueIndex('idx_user_follows_follower_following').on(t.followerId, t.followingId),
   followerIdIdx: index('idx_user_follows_follower_id').on(t.followerId),
   followingIdIdx: index('idx_user_follows_following_id').on(t.followingId),
+}));
+
+export const serviceProfiles = pgTable('service_profiles', {
+  id: uuid('id').defaultRandom().primaryKey(),
+  userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  status: serviceStatusEnum('status').notNull().default('draft'),
+  businessName: varchar('business_name', { length: 140 }).notNull(),
+  category: varchar('category', { length: 120 }).notNull(),
+  logoUrl: text('logo_url'),
+  headline: varchar('headline', { length: 180 }),
+  description: text('description'),
+  skills: text('skills'),
+  projectImageUrls: text('project_image_urls'),
+  startingPrice: numeric('starting_price', { precision: 10, scale: 2 }),
+  pricingUnit: varchar('pricing_unit', { length: 40 }).notNull().default('servicio'),
+  phone: varchar('phone', { length: 20 }),
+  whatsapp: varchar('whatsapp', { length: 20 }),
+  location: varchar('location', { length: 200 }),
+  yearsInBusiness: integer('years_in_business'),
+  responseTime: varchar('response_time', { length: 120 }),
+  ratingAverage: numeric('rating_average', { precision: 3, scale: 2 }),
+  reviewCount: integer('review_count').notNull().default(0),
+  topReview: text('top_review'),
+  isTopPro: boolean('is_top_pro').notNull().default(false),
+  inHighDemand: boolean('in_high_demand').notNull().default(false),
+  monthlyFeeCents: integer('monthly_fee_cents'),
+  createdAt: timestamp('created_at').notNull().defaultNow(),
+  updatedAt: timestamp('updated_at').notNull().defaultNow(),
+}, (t) => ({
+  userIdIdx: uniqueIndex('idx_service_profiles_user_id').on(t.userId),
+  statusIdx: index('idx_service_profiles_status').on(t.status),
+  categoryIdx: index('idx_service_profiles_category').on(t.category),
 }));
 
 export const categories = pgTable('categories', {
@@ -113,6 +146,7 @@ export const usersRelations = relations(users, ({ many }) => ({
   verificationTokens: many(userVerificationTokens),
   following: many(userFollows, { relationName: 'following' }),
   followers: many(userFollows, { relationName: 'followers' }),
+  serviceProfiles: many(serviceProfiles),
 }));
 export const userVerificationTokensRelations = relations(userVerificationTokens, ({ one }) => ({
   user: one(users, { fields: [userVerificationTokens.userId], references: [users.id] }),
@@ -130,6 +164,9 @@ export const userFollowsRelations = relations(userFollows, ({ one }) => ({
   }),
 }));
 export const categoriesRelations = relations(categories, ({ many }) => ({ items: many(items) }));
+export const serviceProfilesRelations = relations(serviceProfiles, ({ one }) => ({
+  user: one(users, { fields: [serviceProfiles.userId], references: [users.id] }),
+}));
 export const itemsRelations = relations(items, ({ one, many }) => ({
   user: one(users, { fields: [items.userId], references: [users.id] }),
   category: one(categories, { fields: [items.categoryId], references: [categories.id] }),
@@ -148,6 +185,8 @@ export type UserVerificationToken = typeof userVerificationTokens.$inferSelect;
 export type NewUserVerificationToken = typeof userVerificationTokens.$inferInsert;
 export type UserFollow = typeof userFollows.$inferSelect;
 export type NewUserFollow = typeof userFollows.$inferInsert;
+export type ServiceProfile = typeof serviceProfiles.$inferSelect;
+export type NewServiceProfile = typeof serviceProfiles.$inferInsert;
 export type Category = typeof categories.$inferSelect;
 export type NewCategory = typeof categories.$inferInsert;
 export type Item = typeof items.$inferSelect;

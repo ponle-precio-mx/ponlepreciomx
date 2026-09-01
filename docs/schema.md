@@ -179,6 +179,45 @@ Directed user-to-user follow graph for profile follower/following counts.
 
 ---
 
+### `service_profiles`
+
+Manually assigned service listing for accounts approved to offer paid services. One user can have zero or one service profile.
+
+| Column       | Type      | Constraints                        | Notes                         |
+|-------------|-----------|------------------------------------|-------------------------------|
+| id          | uuid      | PRIMARY KEY, DEFAULT gen_random    |                               |
+| user_id     | uuid      | NOT NULL, FK -> users.id ON DELETE CASCADE | Service owner          |
+| status      | enum      | NOT NULL, DEFAULT 'draft'          | 'draft' \| 'active' \| 'paused' |
+| business_name | varchar(140) | NOT NULL                      | Public service name           |
+| category    | varchar(120) | NOT NULL                         | Service specialty/category    |
+| logo_url    | text      | NULLABLE                           | Provider-managed R2 logo/image URL |
+| headline    | varchar(180) | NULLABLE                         | Short summary                 |
+| description | text      | NULLABLE                           | Full service introduction     |
+| skills      | text      | NULLABLE                           | Newline-separated skills      |
+| project_image_urls | text | NULLABLE                         | Newline-separated R2 image URLs |
+| starting_price | numeric(10,2) | NULLABLE                    | Public starting price         |
+| pricing_unit | varchar(40) | NOT NULL, DEFAULT 'servicio'     | Example: call, hour, service  |
+| phone       | varchar(20) | NULLABLE                         | Used by `Llamame` button      |
+| whatsapp    | varchar(20) | NULLABLE                         | Used by WhatsApp button       |
+| location    | varchar(200) | NULLABLE                        | Public city/state text        |
+| years_in_business | integer | NULLABLE                       | Optional credibility detail   |
+| response_time | varchar(120) | NULLABLE                      | Optional response detail      |
+| rating_average | numeric(3,2) | NULLABLE                    | Manually maintained for now   |
+| review_count | integer  | NOT NULL, DEFAULT 0                | Manually maintained for now   |
+| top_review  | text      | NULLABLE                           | Featured review text          |
+| is_top_pro  | boolean   | NOT NULL, DEFAULT false            | Public badge                  |
+| in_high_demand | boolean | NOT NULL, DEFAULT false           | Public badge/list ranking     |
+| monthly_fee_cents | integer | NULLABLE                       | Future billing metadata       |
+| created_at  | timestamp | NOT NULL, DEFAULT now()            |                               |
+| updated_at  | timestamp | NOT NULL, DEFAULT now()            |                               |
+
+**Constraints / Indexes:**
+- `idx_service_profiles_user_id` UNIQUE on `(user_id)`
+- `idx_service_profiles_status` on `(status)`
+- `idx_service_profiles_category` on `(category)`
+
+---
+
 ## Drizzle Schema (TypeScript)
 
 ```typescript

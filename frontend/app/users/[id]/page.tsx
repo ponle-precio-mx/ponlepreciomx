@@ -1,9 +1,11 @@
 import { notFound } from "next/navigation";
 import { ListingCard } from "@/components/ListingCard";
 import { EmailVerificationPanel } from "@/components/EmailVerificationPanel";
+import { EditServiceButton } from "@/components/EditServiceButton";
 import { FollowProfilePanel } from "@/components/FollowProfilePanel";
 import { TrustBadges } from "@/components/TrustBadges";
 import Image from "next/image";
+import Link from "next/link";
 
 const API = process.env.BACKEND_URL ?? "http://localhost:4000";
 
@@ -18,11 +20,25 @@ interface UserProfile {
   emailVerified?: boolean; phoneVerified?: boolean;
   followersCount?: number; followingCount?: number;
   items?: UserListing[];
+  serviceProfile?: {
+    id: string;
+    businessName: string;
+    category: string;
+    headline?: string | null;
+    startingPrice?: string | null;
+    pricingUnit: string;
+    location?: string | null;
+    ratingAverage?: string | null;
+    reviewCount: number;
+  } | null;
 }
 
 async function getUserWithListings(id: string): Promise<UserProfile | null> {
   const res = await fetch(`${API}/api/users/${id}`, { cache: "no-store" });
-  if (!res.ok) return null;
+  if (res.status === 404) return null;
+  if (!res.ok) {
+    throw new Error(`No se pudo cargar el perfil (backend ${res.status})`);
+  }
   return res.json();
 }
 
@@ -40,6 +56,7 @@ export default async function UserProfilePage({ params }: { params: Promise<{ id
 
   const listings = user.items ?? [];
   const joined = new Date(user.createdAt).toLocaleDateString("es-MX", { month: "long", year: "numeric" });
+  const service = user.serviceProfile;
 
   return (
     <>
@@ -70,6 +87,26 @@ export default async function UserProfilePage({ params }: { params: Promise<{ id
       </div>
 
       <div className="container">
+        {service && (
+          <section className="profile-service-card">
+            <div>
+              <p className="form-hint">Servicio disponible</p>
+              <h2>{service.businessName}</h2>
+              <p>{service.headline ?? service.category}</p>
+              <p className="text-muted">
+                {formatServicePrice(service)}
+                {service.location ? ` · ${service.location}` : ""}
+              </p>
+            </div>
+            <div className="profile-service-actions">
+              <Link href={`/services?selected=${service.id}`} className="btn btn-outline btn-sm">
+                Ver servicio
+              </Link>
+              <EditServiceButton profileUserId={user.id} />
+            </div>
+          </section>
+        )}
+
         <div className="page-header">
           <h2 style={{ fontSize: "1.1rem", fontWeight: 600 }}>Anuncios activos</h2>
         </div>
@@ -96,4 +133,9 @@ export default async function UserProfilePage({ params }: { params: Promise<{ id
       </div>
     </>
   );
+}
+
+function formatServicePrice(service: NonNullable<UserProfile["serviceProfile"]>) {
+  if (!service.startingPrice) return "Precio a consultar";
+  return `Desde $${Number(service.startingPrice).toLocaleString("es-MX")}/${service.pricingUnit}`;
 }

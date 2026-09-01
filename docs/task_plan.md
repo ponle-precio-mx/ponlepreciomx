@@ -1,6 +1,6 @@
 # Task Plan — Marketplace
 
-_Last updated: 2026-07-10_
+_Last updated: 2026-08-31_
 
 ---
 
@@ -78,6 +78,12 @@ _Last updated: 2026-07-10_
 - [x] Category names in Spanish in DB (Electrónica, Muebles, Ropa, etc.)
 - [x] Email verification trust badge on user profiles and listing seller cards
 - [x] User follow button plus `Seguidores` / `Siguiendo` counts on profiles
+- [x] Services section:
+  - `/services` public list/detail page
+  - `/services/manage` assigned-owner editor
+  - public profile card for users with an active service profile
+  - `Llamame` and `WhatsApp` contact actions
+  - one service profile per account
 
 ---
 
@@ -113,6 +119,8 @@ _Last updated: 2026-07-10_
 ---
 
 ## Backlog (post-MVP)
+- [ ] Admin/internal screen or script to assign service profiles to approved providers
+- [ ] Automate monthly service fees when payment flow is ready
 - [ ] Listing edit page (`/listings/[id]/edit`)
 - [ ] Cursor-based pagination UI on feed (backend returns `nextCursor`)
 - [ ] Replace profile avatar `<img>` with `next/image`

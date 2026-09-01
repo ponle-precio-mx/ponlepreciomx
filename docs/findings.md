@@ -1,6 +1,6 @@
 # Findings — Competitive Research + Technical Decisions
 
-_Last updated: 2026-07-07_
+_Last updated: 2026-08-31_
 
 ---
 
@@ -45,6 +45,21 @@ _Last updated: 2026-07-07_
 - Guests see: "Inicia sesión para ver los datos de contacto del vendedor"
 - Enforced at API level in `getItemById(id, viewerId?)` — server never sends contact for `viewerId = null`
 - No in-app messaging in MVP
+
+---
+
+## Trust and Social Signals
+- Email verification is a **trust badge only**; it does not gate registration, login, listing creation, or contact access.
+- Email verification uses Resend and stores only hashed one-time tokens in `user_verification_tokens`.
+- `phone_verified_at` and `verification_type = phone` are reserved so phone verification can be added later without changing the overall model.
+- User follows are directed rows in `user_follows`; profile pages show `Seguidores` and `Siguiendo`.
+- Following is a profile/social signal only for now and does not affect feed ranking.
+
+### Services Marketplace
+- Services are modeled separately from item listings because providers have profile-style information, service categories, project photos, and direct contact actions.
+- Service profiles are manually assigned by the platform team for now; this supports the planned monthly services fee without adding payment automation yet.
+- A unique `service_profiles.user_id` index enforces one service per account.
+- Public service details use `Llamame` and `WhatsApp` actions instead of quote requests.
 
 ---
 

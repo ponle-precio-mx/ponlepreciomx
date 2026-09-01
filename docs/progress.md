@@ -1,6 +1,6 @@
 # Progress Log — Marketplace
 
-_Last updated: 2026-07-10_
+_Last updated: 2026-08-31_
 
 ---
 
@@ -120,6 +120,19 @@ _Last updated: 2026-07-10_
 
 ---
 
+## 2026-08-31 - Services Section
+
+- [x] Added `service_profiles` table with one service per user enforced by a unique index.
+- [x] Added public service list/detail API and owner-only `/api/services/me` editor API.
+- [x] Added `/services` page with desktop two-column list/detail layout similar to the provided reference.
+- [x] Replaced quote action with `Llamame` and `WhatsApp` contact buttons.
+- [x] Added `/services/manage` page for assigned service owners to edit service info and upload project images.
+- [x] Added a provider-managed service logo/image with the account avatar as fallback.
+- [x] Added a public profile service card with an owner-only edit button when a user has an active service profile.
+- [x] Added navbar `En venta` / `Servicios` tabs and route-aware search.
+
+---
+
 ## Current System Status
 
 | Component         | Status           | URL                        |
@@ -148,6 +161,8 @@ _Last updated: 2026-07-10_
 - [ ] Listing edit page (`/listings/[id]/edit`) — route exists in `ListingActions.tsx` but page not built
 - [ ] Cursor-based pagination UI controls/load-more experience on feed
 - [ ] Replace profile avatar `<img>` with `next/image` to clear remaining lint warning
+- [ ] Admin/internal flow to create or activate a user's initial `service_profiles` row
+- [ ] Future monthly service billing automation
 
 ---
 

@@ -9,6 +9,7 @@ import { categoriesRouter } from "./routes/categories.js";
 import { favoritesRouter } from "./routes/favorites.js";
 import { uploadsRouter } from "./routes/uploads.js";
 import { usersRouter } from "./routes/users.js";
+import { servicesRouter } from "./routes/services.js";
 
 const app = express();
 const PORT = process.env.PORT ?? 4000;
@@ -39,6 +40,7 @@ app.use("/api/categories", categoriesRouter);
 app.use("/api/favorites",  favoritesRouter);
 app.use("/api/uploads",    uploadsRouter);
 app.use("/api/users",      usersRouter);
+app.use("/api/services",   servicesRouter);
 
 // ── Health check ──────────────────────────────────────────────────────────────
 app.get("/health", (_req, res) => res.json({ status: "ok" }));

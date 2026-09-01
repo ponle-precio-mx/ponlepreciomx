@@ -1,0 +1,1 @@
+ALTER TABLE "service_profiles" ADD COLUMN "logo_url" text;

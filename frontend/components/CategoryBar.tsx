@@ -1,7 +1,7 @@
 "use client";
 import { useRouter, useSearchParams } from "next/navigation";
 
-interface Category { id: string; name: string; slug: string; icon?: string | null; }
+interface Category { id: string; name: string; slug: string; }
 
 export function CategoryBar({ categories }: { categories: Category[] }) {
   const router = useRouter();
@@ -27,7 +27,6 @@ export function CategoryBar({ categories }: { categories: Category[] }) {
             className={`category-pill${active === c.slug ? " active" : ""}`}
             onClick={() => select(c.slug)}
           >
-            {c.icon && <span style={{ fontSize: "0.9em" }}>{c.icon}</span>}
             {c.name}
           </button>
         ))}

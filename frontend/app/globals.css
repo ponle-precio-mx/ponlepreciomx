@@ -126,6 +126,27 @@ button {
   text-overflow: ellipsis;
 }
 
+.navbar-tabs {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  flex: 0 0 auto;
+}
+
+.navbar-tabs a {
+  border-bottom: 2px solid transparent;
+  color: var(--text-primary);
+  font-size: 0.9rem;
+  font-weight: 700;
+  padding: 0.45rem 0.1rem;
+  white-space: nowrap;
+}
+
+.navbar-tabs a.active {
+  border-bottom-color: var(--accent);
+  color: var(--accent);
+}
+
 .navbar-search {
   flex: 1;
   max-width: 560px;
@@ -225,6 +246,19 @@ button {
     width: 100%;
     max-width: none;
     min-width: 0;
+  }
+
+  .navbar-tabs {
+    order: 4;
+    flex: 1 0 100%;
+    gap: 1rem;
+    overflow-x: auto;
+    padding-bottom: 0.15rem;
+    scrollbar-width: none;
+  }
+
+  .navbar-tabs::-webkit-scrollbar {
+    display: none;
   }
 
   .search-input {
@@ -1276,6 +1310,303 @@ button {
   background: #f0fdf4;
   border-color: #bbf7d0;
   color: #15803d;
+}
+
+/* Services */
+.services-page {
+  background: var(--white);
+  min-height: calc(100vh - 70px);
+}
+
+.services-intro {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1rem 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.services-intro h1 {
+  font-size: 1.25rem;
+  font-weight: 700;
+}
+
+.services-intro p {
+  max-width: 700px;
+  color: var(--text-secondary);
+  font-size: 0.9rem;
+}
+
+.services-layout {
+  display: grid;
+  grid-template-columns: minmax(320px, 0.95fr) minmax(440px, 1fr);
+  gap: 1.5rem;
+  align-items: start;
+  padding: 1rem 0 2rem;
+}
+
+.services-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.service-row {
+  display: grid;
+  grid-template-columns: 56px minmax(0, 1fr);
+  gap: 1rem;
+  padding: 1rem;
+  border: 1px solid transparent;
+  border-bottom-color: var(--border);
+  border-radius: var(--radius-md);
+  transition:
+    background var(--transition),
+    border-color var(--transition);
+}
+
+.service-row:hover,
+.service-row.active {
+  background: rgba(130, 172, 24, 0.13);
+  border-color: var(--accent);
+}
+
+.service-row h2 {
+  font-size: 1rem;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.service-row p {
+  color: var(--text-primary);
+  font-size: 0.88rem;
+}
+
+.service-avatar {
+  align-items: center;
+  background: var(--bg-base);
+  border-radius: 50%;
+  color: var(--accent-hover);
+  display: flex;
+  flex-shrink: 0;
+  font-weight: 700;
+  justify-content: center;
+  overflow: hidden;
+}
+
+.service-avatar img {
+  height: 100%;
+  object-fit: cover;
+  width: 100%;
+}
+
+.service-demand {
+  color: var(--accent);
+  font-size: 0.74rem;
+  font-weight: 700;
+  margin-bottom: 0.1rem;
+}
+
+.service-rating {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.2rem;
+  font-size: 0.78rem;
+}
+
+.service-rating span:nth-child(2) {
+  color: var(--warning);
+  letter-spacing: 0.02em;
+}
+
+.service-top-pro {
+  color: var(--text-primary);
+  font-size: 0.8rem;
+  font-weight: 700;
+  margin-top: 0.15rem;
+}
+
+.service-detail {
+  background: var(--white);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  height: calc(100vh - 7rem);
+  overflow: hidden;
+  position: sticky;
+  top: 5.5rem;
+}
+
+.service-detail-scroll {
+  height: 100%;
+  overflow-y: auto;
+  padding: 1.5rem;
+}
+
+.service-detail-header {
+  align-items: flex-start;
+  display: flex;
+  gap: 1rem;
+}
+
+.service-detail-header h2 {
+  font-size: 1.1rem;
+  font-weight: 700;
+}
+
+.service-contact-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin: 1.25rem 0;
+}
+
+.service-detail-section {
+  border-top: 1px solid var(--border);
+  padding: 1.15rem 0;
+}
+
+.service-detail-section h3 {
+  font-size: 1rem;
+  font-weight: 700;
+  margin-bottom: 0.7rem;
+}
+
+.service-detail-section p {
+  font-size: 0.92rem;
+  line-height: 1.65;
+  white-space: pre-line;
+}
+
+.service-skills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.service-skills span {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xl);
+  font-size: 0.8rem;
+  font-weight: 600;
+  padding: 0.35rem 0.65rem;
+}
+
+.service-projects {
+  display: grid;
+  gap: 0.5rem;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.service-project-image {
+  aspect-ratio: 1;
+  background: var(--bg-base);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+  position: relative;
+}
+
+.service-project-image img {
+  object-fit: cover;
+}
+
+.service-details-list {
+  color: var(--text-secondary);
+  display: flex;
+  flex-direction: column;
+  font-size: 0.9rem;
+  gap: 0.45rem;
+}
+
+.service-manage-form {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+}
+
+.service-form-grid {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: 1fr 1fr;
+}
+
+.profile-service-card {
+  align-items: center;
+  background: var(--white);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  display: flex;
+  gap: 1rem;
+  justify-content: space-between;
+  margin-top: 1rem;
+  padding: 1rem;
+}
+
+.profile-service-card h2 {
+  font-size: 1.05rem;
+  font-weight: 700;
+}
+
+.profile-service-card p {
+  color: var(--text-secondary);
+  font-size: 0.9rem;
+}
+
+.profile-service-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+@media (max-width: 900px) {
+  .services-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .service-detail {
+    height: auto;
+    position: static;
+  }
+}
+
+@media (max-width: 639px) {
+  .services-intro {
+    flex-direction: column;
+  }
+
+  .services-intro .btn {
+    width: 100%;
+  }
+
+  .services-layout {
+    gap: 1rem;
+  }
+
+  .service-row {
+    border-radius: 0;
+    padding: 0.85rem 0;
+  }
+
+  .service-detail-scroll {
+    padding: 1rem;
+  }
+
+  .service-contact-actions .btn {
+    flex: 1 1 140px;
+  }
+
+  .service-projects,
+  .service-form-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .profile-service-card {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .profile-service-actions .btn {
+    flex: 1 1 140px;
+  }
 }
 
 /* ── Divider ────────────────────────────────────────────────── */

@@ -1,6 +1,6 @@
 # Architecture — Marketplace Platform
 
-_Last updated: 2026-07-10_
+_Last updated: 2026-08-31_
 
 ---
 
@@ -165,6 +165,10 @@ Drizzle ORM queries against Neon PostgreSQL. No raw SQL.
 | POST   | /api/favorites          | Yes  | Save listing                         |
 | DELETE | /api/favorites          | Yes  | Unsave listing                       |
 | POST   | /api/uploads            | Yes  | R2 presigned PUT URL                 |
+| GET    | /api/services           | No   | List active service profiles (q/category filters) |
+| GET    | /api/services/:id       | No   | Active service profile detail        |
+| GET    | /api/services/me        | Yes  | Current user's assigned service profile |
+| PATCH  | /api/services/me        | Yes  | Edit current user's assigned service profile |
 | POST   | /api/users/me/email-verification/start | Yes | Send Resend email verification link |
 | POST   | /api/users/email-verification/confirm | No | Confirm email verification token |
 | GET    | /api/users/:id/follow-status | Yes | Whether current user follows profile |
@@ -177,6 +181,14 @@ Drizzle ORM queries against Neon PostgreSQL. No raw SQL.
 ## Business Rules
 
 ### Contact Gating
+```
+GET /api/items/:id
+  user = getCurrentUser(req)        // optional - no 401 on failure
+  IF user IS NULL THEN
+    return item WITHOUT phone/email
+  ELSE
+    return item WITH phone/email
+  END
 ```
 
 ### Email Verification Trust Badge
@@ -214,14 +226,20 @@ GET /api/users/:id
 ```
 
 Following is a profile trust/social feature only. It does not affect feed ranking yet.
-GET /api/items/:id
-  user = getCurrentUser(req)        // optional — no 401 on failure
-  IF user IS NULL THEN
-    return item WITHOUT phone/email
-  ELSE
-    return item WITH phone/email
-  END
+
+### Services
 ```
+GET /api/services
+  return service_profiles WHERE status = 'active'
+  optional q searches business_name, category, headline, description, skills
+
+PATCH /api/services/me
+  requireAuth
+  find service_profiles row assigned to req.user.id
+  update editable service fields only
+```
+
+Services are manually enabled by the platform team. A user can have at most one service profile, enforced by a unique index on `service_profiles.user_id`. Billing is recorded as future-ready metadata with `monthly_fee_cents`, but payment collection is not automated yet. Providers can upload a service-specific logo; public cards fall back to the account avatar when no logo is configured. Public service cards show contact actions as direct `Llamame` and `WhatsApp` links.
 
 ### Listing Limit (categories: Vehículos, Bienes Raíces)
 ```

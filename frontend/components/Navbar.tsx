@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useState } from "react";
 import { Heart, Plus, User, Search, LogOut } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
@@ -8,11 +8,15 @@ import { useAuth } from "@/hooks/useAuth";
 export function Navbar() {
   const [query, setQuery] = useState("");
   const router = useRouter();
+  const pathname = usePathname();
   const { user, logout } = useAuth();
+  const isServices = pathname.startsWith("/services");
 
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault();
-    if (query.trim()) router.push(`/?q=${encodeURIComponent(query.trim())}`);
+    const search = query.trim();
+    if (!search) return;
+    router.push(`${isServices ? "/services" : "/"}?q=${encodeURIComponent(search)}`);
   };
 
   return (
@@ -23,6 +27,11 @@ export function Navbar() {
             ProNSer
           </Link>
 
+          <div className="navbar-tabs" aria-label="Secciones principales">
+            <Link href="/" className={!isServices ? "active" : ""}>En venta</Link>
+            <Link href="/services" className={isServices ? "active" : ""}>Servicios</Link>
+          </div>
+
           <div className="navbar-search" style={{ display: "flex" }}>
             <form onSubmit={handleSearch} style={{ width: "100%" }}>
               <div className="search-input-wrap">
@@ -30,7 +39,7 @@ export function Navbar() {
                 <input
                   id="global-search"
                   className="search-input"
-                  placeholder="Buscar producto..."
+                  placeholder={isServices ? "Buscar servicios..." : "Buscar producto..."}
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
                 />
@@ -67,7 +76,7 @@ export function Navbar() {
                 <button
                   id="nav-logout-btn"
                   className="nav-icon-btn"
-                  aria-label="Cerrar sesión"
+                  aria-label="Cerrar sesion"
                   onClick={logout}
                 >
                   <LogOut size={18} />
@@ -84,7 +93,7 @@ export function Navbar() {
                     color: "var(--accent)",
                   }}
                 >
-                  Iniciar sesión
+                  Iniciar sesion
                 </Link>
                 <Link
                   href="/auth/register"

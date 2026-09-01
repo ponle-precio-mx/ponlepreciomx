@@ -52,7 +52,17 @@ export async function getUserById(id: string) {
         emailVerifiedAt: true,
         phoneVerifiedAt: true,
       },
-      with: { items: { where: (i, { eq }) => eq(i.status, "active"), orderBy: (i, { desc }) => desc(i.createdAt), with: { images: { limit: 1 } } } },
+      with: {
+        items: {
+          where: (i, { eq }) => eq(i.status, "active"),
+          orderBy: (i, { desc }) => desc(i.createdAt),
+          with: { images: { limit: 1 } },
+        },
+        serviceProfiles: {
+          where: (service, { eq }) => eq(service.status, "active"),
+          limit: 1,
+        },
+      },
     }),
     db.select({ value: count() }).from(userFollows).where(eq(userFollows.followingId, id)),
     db.select({ value: count() }).from(userFollows).where(eq(userFollows.followerId, id)),
@@ -64,6 +74,8 @@ export async function getUserById(id: string) {
     phoneVerified: Boolean(user.phoneVerifiedAt),
     followersCount: Number(followersCountRow[0]?.value ?? 0),
     followingCount: Number(followingCountRow[0]?.value ?? 0),
+    serviceProfile: user.serviceProfiles[0] ?? null,
+    serviceProfiles: undefined,
     emailVerifiedAt: undefined,
     phoneVerifiedAt: undefined,
   };
