@@ -43,6 +43,13 @@
       "when": 1788220249786,
       "tag": "0005_dapper_leper_queen",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1788488232631,
+      "tag": "0006_fantastic_human_robot",
+      "breakpoints": true
     }
   ]
 }

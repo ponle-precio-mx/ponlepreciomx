@@ -44,16 +44,16 @@ categories
 
 ### `user_verification_tokens`
 
-Generic one-time verification challenges. Currently used for email verification; `type = phone` is reserved so phone verification can reuse the same lifecycle later.
+Generic one-time challenges used for email verification and password recovery; `type = phone` remains reserved for future phone verification.
 
 | Column       | Type         | Constraints                        | Notes                         |
 |-------------|--------------|------------------------------------|-------------------------------|
 | id          | uuid         | PRIMARY KEY, DEFAULT gen_random    |                               |
 | user_id     | uuid         | NOT NULL, FK → users.id ON DELETE CASCADE |                       |
-| type        | enum         | `email` \| `phone`                 | Phone is future-ready         |
-| target      | varchar(255) | NOT NULL                           | Email or phone being verified |
+| type        | enum         | `email` \| `phone` \| `password_reset` | Token purpose             |
+| target      | varchar(255) | NOT NULL                           | Registered email or future phone target |
 | token_hash  | text         | NOT NULL                           | SHA-256 hash; raw token is never stored |
-| expires_at  | timestamp    | NOT NULL                           | Email links expire after 1 hour |
+| expires_at  | timestamp    | NOT NULL                           | Verification: 1 hour; reset: 30 minutes |
 | consumed_at | timestamp    | NULLABLE                           | Set after successful confirmation |
 | attempts    | integer      | NOT NULL, DEFAULT 0                | Reserved for code-based verification |
 | created_at  | timestamp    | NOT NULL, DEFAULT now()            |                               |

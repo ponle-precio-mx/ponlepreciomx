@@ -636,6 +636,33 @@ button {
   margin: 1.25rem 0;
 }
 
+.auth-label-row {
+  align-items: center;
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.auth-label-row .form-label {
+  margin-bottom: 0;
+}
+
+.auth-help-link {
+  color: var(--accent);
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.auth-form {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.auth-message {
+  margin-bottom: 1.25rem;
+}
+
 /* ── Listing Detail ─────────────────────────────────────────── */
 .listing-detail-page {
   background: var(--white);

@@ -12,6 +12,15 @@ export const loginSchema = z.object({
   password: z.string().min(1),
 });
 
+export const forgotPasswordSchema = z.object({
+  email: z.string().trim().email().max(255),
+});
+
+export const resetPasswordSchema = z.object({
+  token: z.string().min(20).max(500),
+  password: z.string().min(8).max(100),
+});
+
 export const emailVerificationConfirmSchema = z.object({
   token: z.string().min(20).max(500),
 });
@@ -72,6 +81,8 @@ export const updateServiceProfileSchema = z.object({
 
 export type RegisterInput = z.infer<typeof registerSchema>;
 export type LoginInput = z.infer<typeof loginSchema>;
+export type ForgotPasswordInput = z.infer<typeof forgotPasswordSchema>;
+export type ResetPasswordInput = z.infer<typeof resetPasswordSchema>;
 export type EmailVerificationConfirmInput = z.infer<typeof emailVerificationConfirmSchema>;
 export type CreateItemInput = z.infer<typeof createItemSchema>;
 export type UpdateItemInput = z.infer<typeof updateItemSchema>;

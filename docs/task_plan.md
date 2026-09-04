@@ -1,6 +1,6 @@
 # Task Plan — Marketplace
 
-_Last updated: 2026-08-31_
+_Last updated: 2026-09-03_
 
 ---
 
@@ -74,12 +74,14 @@ _Last updated: 2026-08-31_
   - `/users/[id]` — user profile + active listings
   - `/favorites` — saved items (client-side)
   - `/auth/login` + `/auth/register`
+  - `/auth/forgot-password` + `/auth/reset-password`
   - `not-found.tsx` — 404
 - [x] Mobile-first responsive layout
 - [x] Full Spanish localization (es-MX) — all UI text, alerts, placeholders
 - [x] Category names in Spanish in DB (Electrónica, Muebles, Ropa, etc.)
 - [x] Email verification trust badge on user profiles and listing seller cards
 - [x] User follow button plus `Seguidores` / `Siguiendo` counts on profiles
+- [x] Resend-backed password recovery with hashed, expiring, single-use tokens
 - [x] Services section:
   - `/services` public list/detail page
   - `/services/manage` assigned-owner editor

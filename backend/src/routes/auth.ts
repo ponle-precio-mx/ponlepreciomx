@@ -1,6 +1,7 @@
 import { Router } from "express";
-import { loginSchema, registerSchema } from "../../lib/validators.js";
+import { forgotPasswordSchema, loginSchema, registerSchema, resetPasswordSchema } from "../../lib/validators.js";
 import { getSessionUserById, loginUser, registerUser } from "../../services/user.service.js";
+import { requestPasswordReset, resetPassword } from "../../services/password-reset.service.js";
 import { signToken, setAuthCookie, clearAuthCookie, verifyToken } from "../../lib/auth.js";
 
 export const authRouter = Router();
@@ -30,6 +31,42 @@ authRouter.post("/login", async (req, res) => {
   } catch (err) {
     const msg = err instanceof Error ? err.message : "Login failed";
     res.status(401).json({ error: msg });
+  }
+});
+
+// POST /api/auth/forgot-password
+authRouter.post("/forgot-password", async (req, res) => {
+  const parsed = forgotPasswordSchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: "Ingresa un correo valido." });
+    return;
+  }
+
+  const message = "Si existe una cuenta con ese correo, recibiras un enlace para cambiar tu contrasena.";
+  try {
+    await requestPasswordReset(parsed.data.email);
+    res.json({ message });
+  } catch (err) {
+    console.error("Password reset email failed", err);
+    res.json({ message });
+  }
+});
+
+// POST /api/auth/reset-password
+authRouter.post("/reset-password", async (req, res) => {
+  const parsed = resetPasswordSchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: "El enlace o la nueva contrasena no son validos." });
+    return;
+  }
+
+  try {
+    await resetPassword(parsed.data.token, parsed.data.password);
+    clearAuthCookie(res);
+    res.json({ message: "Tu contrasena fue actualizada. Ya puedes iniciar sesion." });
+  } catch (err) {
+    const message = err instanceof Error ? err.message : "No se pudo cambiar la contrasena.";
+    res.status(400).json({ error: message });
   }
 });
 

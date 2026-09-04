@@ -8,7 +8,7 @@ export const userRoleEnum = pgEnum('user_role', ['user', 'admin']);
 export const itemStatusEnum = pgEnum('item_status', ['active', 'sold', 'deleted', 'draft']);
 export const itemConditionEnum = pgEnum('item_condition', ['new', 'like_new', 'good', 'fair', 'poor']);
 export const priceTypeEnum = pgEnum('price_type', ['fixed', 'negotiable', 'free']);
-export const verificationTypeEnum = pgEnum('verification_type', ['email', 'phone']);
+export const verificationTypeEnum = pgEnum('verification_type', ['email', 'phone', 'password_reset']);
 export const serviceStatusEnum = pgEnum('service_status', ['draft', 'active', 'paused']);
 
 export const users = pgTable('users', {

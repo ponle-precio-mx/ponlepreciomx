@@ -1,6 +1,6 @@
 # Progress Log — Marketplace
 
-_Last updated: 2026-08-31_
+_Last updated: 2026-09-03_
 
 ---
 
@@ -132,6 +132,17 @@ _Last updated: 2026-08-31_
 - [x] Added navbar `En venta` / `Servicios` tabs and route-aware search.
 - [x] Added and applied migrations `0004` (service profiles) and `0005` (service logo URL).
 - [x] Profile pages now reserve `notFound()` for real backend 404 responses instead of masking server errors.
+
+---
+
+## 2026-09-03 - Password Recovery
+
+- [x] Added `¿Olvidaste tu contraseña?` to the login form.
+- [x] Added `/auth/forgot-password` and `/auth/reset-password` pages.
+- [x] Added privacy-preserving password recovery endpoints backed by Resend.
+- [x] Added hashed, single-use `password_reset` tokens with a 30-minute expiry and five-minute resend cooldown.
+- [x] Added and applied migration `0006` for the new token purpose.
+- [x] Added validator coverage and verified backend build/tests plus frontend lint/build.
 
 ---
 

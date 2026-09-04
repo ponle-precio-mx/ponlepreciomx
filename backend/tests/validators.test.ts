@@ -2,9 +2,11 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   createItemSchema,
+  forgotPasswordSchema,
   itemFiltersSchema,
   loginSchema,
   registerSchema,
+  resetPasswordSchema,
 } from "../lib/validators.js";
 
 test("auth schemas accept valid credentials and reject weak passwords", () => {
@@ -25,6 +27,17 @@ test("auth schemas accept valid credentials and reject weak passwords", () => {
     email: "juan@example.com",
     password: "anything",
   }).success, true);
+
+  assert.equal(forgotPasswordSchema.safeParse({ email: "juan@example.com" }).success, true);
+  assert.equal(forgotPasswordSchema.safeParse({ email: "correo-invalido" }).success, false);
+  assert.equal(resetPasswordSchema.safeParse({
+    token: "a".repeat(32),
+    password: "nueva-clave-123",
+  }).success, true);
+  assert.equal(resetPasswordSchema.safeParse({
+    token: "short",
+    password: "123",
+  }).success, false);
 });
 
 test("item creation schema enforces required listing fields and image limits", () => {

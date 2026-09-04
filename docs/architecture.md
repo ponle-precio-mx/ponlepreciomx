@@ -1,6 +1,6 @@
 # Architecture — Marketplace Platform
 
-_Last updated: 2026-08-31_
+_Last updated: 2026-09-03_
 
 ---
 
@@ -159,6 +159,8 @@ Drizzle ORM queries against Neon PostgreSQL. No raw SQL.
 |--------|-------------------------|------|--------------------------------------|
 | POST   | /api/auth/register      | No   | Register, sets JWT cookie            |
 | POST   | /api/auth/login         | No   | Login, sets JWT cookie               |
+| POST   | /api/auth/forgot-password | No | Request a password reset email       |
+| POST   | /api/auth/reset-password | No  | Consume reset token and set password |
 | POST   | /api/auth/logout        | No   | Clears JWT cookie                    |
 | GET    | /api/auth/me            | No   | Verifies cookie + active DB user     |
 | GET    | /api/categories         | No   | All categories (1h cache)            |
@@ -214,6 +216,26 @@ POST /api/users/email-verification/confirm
 ```
 
 Email verification is currently a trust badge only. It does not block login, posting listings, or contacting sellers. Public profile and listing seller payloads expose `emailVerified` / `phoneVerified` booleans, not raw contact values.
+
+### Password Recovery
+```
+POST /api/auth/forgot-password
+  validate email
+  always return the same success message when the request is accepted
+  IF an active account exists and no token was created in the last 5 minutes THEN
+    create a password_reset token with a SHA-256 hash and 30-minute expiry
+    send /auth/reset-password?token=... through Resend
+  END
+
+POST /api/auth/reset-password
+  validate token and password (8-100 characters)
+  find an unconsumed, unexpired password_reset token
+  replace the bcrypt password hash
+  consume every outstanding password_reset token for that user
+  clear the browser auth cookie
+```
+
+Raw recovery tokens are never stored. Recovery depends on `RESEND_API_KEY`, `RESEND_FROM_EMAIL`, and the production `FRONTEND_URL`. Delivery failures are written to backend logs while the public response remains generic, and missing email configuration does not affect normal login or registration.
 
 ### User Follows
 ```

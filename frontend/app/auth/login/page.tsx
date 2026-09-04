@@ -49,7 +49,12 @@ export default function LoginPage() {
               required value={form.email} onChange={(e) => set("email", e.target.value)} />
           </div>
           <div className="form-group">
-            <label className="form-label" htmlFor="password">Contraseña</label>
+            <div className="auth-label-row">
+              <label className="form-label" htmlFor="password">Contraseña</label>
+              <Link href="/auth/forgot-password" className="auth-help-link">
+                ¿Olvidaste tu contraseña?
+              </Link>
+            </div>
             <input id="password" type="password" className="form-input" placeholder="••••••••"
               required value={form.password} onChange={(e) => set("password", e.target.value)} />
           </div>
