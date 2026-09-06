@@ -108,25 +108,35 @@ export async function resetPassword(token: string, password: string) {
   if (!resetToken) throw new Error("El enlace no es valido o ya expiro.");
 
   const passwordHash = await bcrypt.hash(password, 12);
+  const consumedAt = new Date();
 
-  await db.transaction(async (tx) => {
-    const [updatedUser] = await tx.update(users)
-      .set({ passwordHash, updatedAt: new Date() })
-      .where(and(
-        eq(users.id, resetToken.userId),
-        eq(users.email, resetToken.target),
-        eq(users.isActive, true),
-      ))
-      .returning({ id: users.id });
+  const [claimedToken] = await db.update(userVerificationTokens)
+    .set({ consumedAt })
+    .where(and(
+      eq(userVerificationTokens.id, resetToken.id),
+      isNull(userVerificationTokens.consumedAt),
+      gt(userVerificationTokens.expiresAt, consumedAt),
+    ))
+    .returning({ id: userVerificationTokens.id });
 
-    if (!updatedUser) throw new Error("La cuenta ya no esta disponible.");
+  if (!claimedToken) throw new Error("El enlace no es valido o ya expiro.");
 
-    await tx.update(userVerificationTokens)
-      .set({ consumedAt: new Date() })
-      .where(and(
-        eq(userVerificationTokens.userId, resetToken.userId),
-        eq(userVerificationTokens.type, "password_reset"),
-        isNull(userVerificationTokens.consumedAt),
-      ));
-  });
+  const [updatedUser] = await db.update(users)
+    .set({ passwordHash, updatedAt: consumedAt })
+    .where(and(
+      eq(users.id, resetToken.userId),
+      eq(users.email, resetToken.target),
+      eq(users.isActive, true),
+    ))
+    .returning({ id: users.id });
+
+  if (!updatedUser) throw new Error("La cuenta ya no esta disponible.");
+
+  await db.update(userVerificationTokens)
+    .set({ consumedAt })
+    .where(and(
+      eq(userVerificationTokens.userId, resetToken.userId),
+      eq(userVerificationTokens.type, "password_reset"),
+      isNull(userVerificationTokens.consumedAt),
+    ));
 }

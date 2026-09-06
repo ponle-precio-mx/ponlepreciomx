@@ -1,6 +1,6 @@
 # Progress Log — Marketplace
 
-_Last updated: 2026-09-03_
+_Last updated: 2026-09-06_
 
 ---
 
@@ -143,6 +143,14 @@ _Last updated: 2026-09-03_
 - [x] Added hashed, single-use `password_reset` tokens with a 30-minute expiry and five-minute resend cooldown.
 - [x] Added and applied migration `0006` for the new token purpose.
 - [x] Added validator coverage and verified backend build/tests plus frontend lint/build.
+
+---
+
+## 2026-09-06 - Neon HTTP Token Fix
+
+- [x] Removed unsupported `db.transaction()` calls from password reset and email verification.
+- [x] Preserved single-use tokens through conditional claim updates before account changes.
+- [x] Verified no incompatible transaction calls remain and backend build/tests pass.
 
 ---
 

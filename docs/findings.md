@@ -1,6 +1,6 @@
 # Findings — Competitive Research + Technical Decisions
 
-_Last updated: 2026-09-03_
+_Last updated: 2026-09-06_
 
 ---
 
@@ -61,6 +61,7 @@ _Last updated: 2026-09-03_
 - Reset links expire after 30 minutes, are stored as SHA-256 hashes, and become unusable after a successful reset.
 - A successful reset consumes all outstanding reset tokens for that account and clears the current browser auth cookie.
 - Resend configuration is required for delivery, but missing email variables do not affect ordinary login or registration.
+- The project uses Drizzle's `neon-http` driver, so one-time token flows use conditional claim updates rather than the unsupported `db.transaction()` API.
 
 ### Services Marketplace
 - Services are modeled separately from item listings because providers have profile-style information, service categories, project photos, and direct contact actions.

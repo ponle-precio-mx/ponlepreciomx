@@ -1,6 +1,6 @@
 # Architecture — Marketplace Platform
 
-_Last updated: 2026-09-03_
+_Last updated: 2026-09-06_
 
 ---
 
@@ -230,12 +230,13 @@ POST /api/auth/forgot-password
 POST /api/auth/reset-password
   validate token and password (8-100 characters)
   find an unconsumed, unexpired password_reset token
+  conditionally claim the token before changing credentials
   replace the bcrypt password hash
   consume every outstanding password_reset token for that user
   clear the browser auth cookie
 ```
 
-Raw recovery tokens are never stored. Recovery depends on `RESEND_API_KEY`, `RESEND_FROM_EMAIL`, and the production `FRONTEND_URL`. Delivery failures are written to backend logs while the public response remains generic, and missing email configuration does not affect normal login or registration.
+Raw recovery tokens are never stored. Token consumption uses conditional updates instead of `db.transaction()` because the configured Drizzle `neon-http` driver does not support the transaction API. Recovery depends on `RESEND_API_KEY`, `RESEND_FROM_EMAIL`, and the production `FRONTEND_URL`. Delivery failures are written to backend logs while the public response remains generic, and missing email configuration does not affect normal login or registration.
 
 ### User Follows
 ```

@@ -99,17 +99,23 @@ export async function confirmEmailVerification(token: string) {
   });
 
   if (!verification) throw new Error("Verification link is invalid or expired");
+  const consumedAt = new Date();
 
-  await db.transaction(async (tx) => {
-    const [updatedUser] = await tx.update(users)
-      .set({ emailVerifiedAt: new Date(), updatedAt: new Date() })
-      .where(and(eq(users.id, verification.userId), eq(users.email, verification.target)))
-      .returning({ id: users.id });
+  const [claimedToken] = await db.update(userVerificationTokens)
+    .set({ consumedAt })
+    .where(and(
+      eq(userVerificationTokens.id, verification.id),
+      isNull(userVerificationTokens.consumedAt),
+      gt(userVerificationTokens.expiresAt, consumedAt),
+    ))
+    .returning({ id: userVerificationTokens.id });
 
-    if (!updatedUser) throw new Error("Verification target no longer matches this account");
+  if (!claimedToken) throw new Error("Verification link is invalid or expired");
 
-    await tx.update(userVerificationTokens)
-      .set({ consumedAt: new Date() })
-      .where(eq(userVerificationTokens.id, verification.id));
-  });
+  const [updatedUser] = await db.update(users)
+    .set({ emailVerifiedAt: consumedAt, updatedAt: consumedAt })
+    .where(and(eq(users.id, verification.userId), eq(users.email, verification.target)))
+    .returning({ id: users.id });
+
+  if (!updatedUser) throw new Error("Verification target no longer matches this account");
 }
