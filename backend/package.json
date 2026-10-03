@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "tsx watch src/index.ts",
     "test": "node --import tsx --test tests/*.test.ts",
+    "test:integration": "node --import tsx --test tests/integration/*.test.ts",
     "build": "tsc",
     "start": "node dist/src/index.js",
     "db:generate": "dotenv -e .env drizzle-kit generate",

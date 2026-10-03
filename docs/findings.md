@@ -1,6 +1,6 @@
 # Findings — Competitive Research + Technical Decisions
 
-_Last updated: 2026-09-06_
+_Last updated: 2026-10-02_
 
 ---
 
@@ -59,7 +59,8 @@ _Last updated: 2026-09-06_
 - Recovery only accepts the email already registered to the account.
 - The request endpoint uses the same response for existing and unknown emails to reduce account enumeration.
 - Reset links expire after 30 minutes, are stored as SHA-256 hashes, and become unusable after a successful reset.
-- A successful reset consumes all outstanding reset tokens for that account and clears the current browser auth cookie.
+- A successful reset consumes all outstanding reset tokens, clears the current browser cookie, and increments `users.session_version` atomically with the password hash to revoke every previous session.
+- Protected APIs and optional authentication load the current account, require `is_active`, and compare the JWT session version with the database. Missing legacy versions mean zero, so old cookies are revoked on the first reset.
 - Resend configuration is required for delivery, but missing email variables do not affect ordinary login or registration.
 - The project uses Drizzle's `neon-http` driver, so one-time token flows use conditional claim updates rather than the unsupported `db.transaction()` API.
 
@@ -80,7 +81,7 @@ _Last updated: 2026-09-06_
 | Vehículos       | 1          | `hasLimit = true, freeLimit = 1` |
 | Bienes Raíces   | 1          | `hasLimit = true, freeLimit = 1` |
 
-Limit enforced server-side in `checkListingLimit()` before any INSERT.
+The service preflight checks creation, reactivation, and active category changes. A committed SQL trigger serializes slot acquisition per user and rechecks the active count under `READ COMMITTED`, closing concurrent-write bypasses. Editing an existing active listing does not consume another slot; a zero free limit blocks activation.
 
 ---
 
@@ -149,6 +150,7 @@ Rule: icons only in `"use client"` files. Server Components use emoji or `<span>
 - Backend uses Node's built-in `node:test` runner through the existing `tsx` dev dependency.
 - Current smoke/unit coverage checks auth token roundtrip, Zod validators, upload guardrails, and feed cursor helpers.
 - Frontend currently relies on TypeScript + ESLint; browser/E2E coverage remains a deployment-phase item.
+- `npm run test:integration` runs opt-in security regressions against an already running local API and the configured Neon database. It creates disposable accounts/categories/listings/token fixtures and removes them in `finally`. Coverage includes legacy-cookie revocation, inactive/deleted accounts, contact gating, category moves, zero slots, and concurrent API/database writes. Token fixtures test consumption without asserting email delivery.
 
 ---
 

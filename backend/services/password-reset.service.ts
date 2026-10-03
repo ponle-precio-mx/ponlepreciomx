@@ -1,6 +1,6 @@
 import crypto from "node:crypto";
 import bcrypt from "bcryptjs";
-import { and, eq, gt, ilike, isNull } from "drizzle-orm";
+import { and, eq, gt, ilike, isNull, sql } from "drizzle-orm";
 import { db } from "../db/index.js";
 import { userVerificationTokens, users } from "../db/schema.js";
 import { sendEmail } from "./email.service.js";
@@ -122,7 +122,7 @@ export async function resetPassword(token: string, password: string) {
   if (!claimedToken) throw new Error("El enlace no es valido o ya expiro.");
 
   const [updatedUser] = await db.update(users)
-    .set({ passwordHash, updatedAt: consumedAt })
+    .set({ passwordHash, sessionVersion: sql`${users.sessionVersion} + 1`, updatedAt: consumedAt })
     .where(and(
       eq(users.id, resetToken.userId),
       eq(users.email, resetToken.target),

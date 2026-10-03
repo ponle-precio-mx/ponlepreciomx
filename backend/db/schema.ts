@@ -16,6 +16,7 @@ export const users = pgTable('users', {
   name: varchar('name', { length: 100 }).notNull(),
   email: varchar('email', { length: 255 }).notNull().unique(),
   passwordHash: text('password_hash').notNull(),
+  sessionVersion: integer('session_version').notNull().default(0),
   phone: varchar('phone', { length: 20 }),
   emailVerifiedAt: timestamp('email_verified_at'),
   phoneVerifiedAt: timestamp('phone_verified_at'),

@@ -1,6 +1,6 @@
 # Architecture — Marketplace Platform
 
-_Last updated: 2026-09-06_
+_Last updated: 2026-10-02_
 
 ---
 
@@ -134,7 +134,8 @@ Browser fetch('/api/items')
 
 ### Layer 2 — Auth Middleware (`backend/lib/auth.ts`)
 - `requireAuth` — reads `marketplace_token` httpOnly cookie, verifies JWT
-- Attaches `req.user = { id, email, role }` to request
+- Loads the current DB account and rejects inactive, deleted, or revoked sessions
+- Attaches `req.user = { id, email, role, sessionVersion }` to request
 - Returns `401` if missing or expired
 
 ### Layer 3 — Services (`backend/services/`)
@@ -149,7 +150,7 @@ checkListingLimit(userId, catId) → throws if free limit exceeded
 ```
 
 ### Layer 4 — Data Layer (`backend/db/`)
-Drizzle ORM queries against Neon PostgreSQL. No raw SQL.
+Drizzle ORM queries against Neon PostgreSQL. Custom SQL migrations provide the database listing-limit guard; ordinary request queries remain in the service layer.
 
 ---
 
@@ -232,6 +233,7 @@ POST /api/auth/reset-password
   find an unconsumed, unexpired password_reset token
   conditionally claim the token before changing credentials
   replace the bcrypt password hash
+  increment users.session_version in the same update, revoking every existing session
   consume every outstanding password_reset token for that user
   clear the browser auth cookie
 ```
@@ -285,6 +287,8 @@ BEFORE createItem:
 ```
 
 ### Ownership Guard
+
+`checkListingLimit()` also runs before reactivation and active category changes, excluding the edited item from the count. PATCH now persists `categoryId`. A database trigger in migration `0008` serializes slot acquisition and checks the limit again, preventing races across API instances and direct database writes. Draft/sold/deleted rows do not occupy an active slot, and a configured zero free limit is enforced.
 ```
 BEFORE updateItem / deleteItem:
   item = db.findOne(itemId)
@@ -326,13 +330,14 @@ The backend-mediated upload avoids browser-to-R2 CORS and signed-URL inconsisten
 ```
 Register / Login:
   POST body → bcrypt.hash / bcrypt.compare
-  → SignJWT({ id, email, role }, HS256, 7d)
+  → SignJWT({ id, email, role, sessionVersion }, HS256, 7d)
   → res.cookie('marketplace_token', token, { httpOnly, sameSite:lax })
 
 Protected request:
   cookie → requireAuth middleware
   → jwtVerify(token, JWT_SECRET)
-  → req.user = { id, email, role }
+  → load account, require is_active and matching session_version
+  → req.user = { id, email, role, sessionVersion }
 
 Session recovery:
   AuthProvider calls GET /api/auth/me on app load
@@ -395,6 +400,9 @@ cd backend && npm run dev       # http://localhost:4000
 # Backend checks
 cd backend && npm test
 cd backend && npx tsc --noEmit
+
+# Integration regressions (local API must be running against backend/.env DB)
+cd backend && npm run test:integration
 
 # Terminal 2 — UI
 cd frontend && npm run dev      # http://localhost:3000

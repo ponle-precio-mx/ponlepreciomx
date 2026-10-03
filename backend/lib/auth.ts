@@ -9,6 +9,7 @@ export interface JWTPayload {
   id: string;
   email: string;
   role: "user" | "admin";
+  sessionVersion: number;
 }
 
 export async function signToken(payload: JWTPayload): Promise<string> {
@@ -22,7 +23,12 @@ export async function signToken(payload: JWTPayload): Promise<string> {
 export async function verifyToken(token: string): Promise<JWTPayload | null> {
   try {
     const { payload } = await jwtVerify(token, JWT_SECRET);
-    return payload as unknown as JWTPayload;
+    // Legacy cookies belong to version zero and are revoked by the first reset.
+    const sessionVersion = payload.sessionVersion === undefined ? 0 : payload.sessionVersion;
+    if (typeof payload.id !== "string" || typeof payload.email !== "string"
+      || (payload.role !== "user" && payload.role !== "admin")
+      || typeof sessionVersion !== "number" || !Number.isSafeInteger(sessionVersion) || sessionVersion < 0) return null;
+    return { id: payload.id, email: payload.email, role: payload.role, sessionVersion };
   } catch {
     return null;
   }
@@ -49,7 +55,11 @@ export function getTokenFromRequest(req: Request): string | null {
 export async function getCurrentUser(req: Request): Promise<JWTPayload | null> {
   const token = getTokenFromRequest(req);
   if (!token) return null;
-  return verifyToken(token);
+  const payload = await verifyToken(token);
+  if (!payload) return null;
+  // Keep signing/verification helpers independent of database initialization.
+  const { validateSession } = await import("../services/session.service.js");
+  return validateSession(payload);
 }
 
 // ── Express auth middleware ────────────────────────────────────────────────────
@@ -61,6 +71,7 @@ export interface AuthRequest extends Request {
 export async function requireAuth(req: Request, res: Response, next: NextFunction) {
   const user = await getCurrentUser(req);
   if (!user) {
+    clearAuthCookie(res);
     res.status(401).json({ error: "No autorizado" });
     return;
   }

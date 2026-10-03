@@ -1,6 +1,6 @@
 # Progress Log — Marketplace
 
-_Last updated: 2026-09-06_
+_Last updated: 2026-10-02_
 
 ---
 
@@ -154,7 +154,58 @@ _Last updated: 2026-09-06_
 
 ---
 
+## 2026-10-02 — New Workspace Verification
+
+- Confirmed Node.js installation and installed both projects' locked dependencies.
+- User restored `backend/.env` and `frontend/.env.local`; no secret values were recorded in documentation.
+- Backend build/tests and frontend build, lint, and TypeScript checks passed.
+- Confirmed Neon connectivity, expected columns across all eight tables, the frontend API proxy, and public page responses.
+- Verified temporary R2 image upload, public access, and deletion. A bucket-level HEAD request returned 403, but the application's object upload/read path succeeded.
+- Initial behavior audit: **47 HTTP/API checks passed and seven issues were reproduced**. Temporary accounts, dependent records, and images were removed.
+- Browser interaction and responsive/visual behavior remain unverified because no browser was connected. Resend delivery remains unverified; token-consumption checks used database fixtures rather than inbox links.
+
+---
+
+## 2026-10-02 — Security and Listing-Limit Fixes
+
+The fixes were implemented and verified in the requested order:
+
+| Step | Previous behavior | Fix and resulting behavior | Main files |
+|------|-------------------|----------------------------|------------|
+| 1 — Session revocation | Password reset cleared only the requesting browser's cookie; older JWTs still worked. | Added `users.session_version`, included it in new JWTs, and incremented it atomically with the password hash on reset. Every authenticated request compares the JWT version to the database. Legacy cookies default to version zero and are revoked on the first reset. | `backend/lib/auth.ts`, `backend/services/session.service.ts`, `backend/services/password-reset.service.ts`, `backend/services/user.service.ts`, `backend/src/routes/auth.ts` |
+| 2 — Inactive-account enforcement | `/api/auth/me` rejected inactive accounts, but their cookies still worked on protected routes and could reveal seller contacts. | Centralized account checks reject inactive/deleted accounts on protected routes and treat their optional authentication as a guest. Rejected protected-session cookies are cleared. | `backend/services/session.service.ts`, `backend/lib/auth.ts`, `backend/src/routes/auth.ts` |
+| 3 — Listing-limit enforcement | Limits applied only before creation. Reactivation could exceed the limit, category edits were accepted but ignored, and simultaneous writes could compete for the same slot. | Check limits before reactivation and active category changes, persist category edits, exclude the edited listing from the count, and enforce zero-slot limits. A database trigger serializes slot acquisition and rejects concurrent over-limit writes. | `backend/services/item.service.ts`, `backend/lib/listingErrors.ts`, `backend/db/migrations/0008_listing_limit_guard.sql` |
+
+### Database changes
+
+- `0007_fair_triathlon.sql`: adds `users.session_version` with default zero.
+- `0008_listing_limit_guard.sql`: adds the active listing-limit trigger/function, using a user-row lock under PostgreSQL `READ COMMITTED` isolation.
+- Both migrations were applied to the database configured in `backend/.env` through `npm run db:migrate`. Existing user/listing rows were not deleted or rewritten.
+- The updated backend must be deployed to enforce version/activity checks in the production API; the database migrations alone do not update that API.
+
+### Validation and cleanup
+
+- `npm run build`: passed in `backend/`.
+- `npm test`: **13 unit tests passed**, including legacy/malformed JWT versions and wrapped database-limit errors.
+- `npm run test:integration`: **3 integration tests passed**, covering old-session rejection/fresh login, inactive/deleted account access and contact gating, and listing limits under concurrent API/database writes.
+- Integration tests live in `backend/tests/integration/security.test.ts`. Run them with a local API already running against the same configured database; `TEST_API_URL` defaults to `http://localhost:4000` and rejects remote targets.
+- Temporary accounts, categories, listings, and token fixtures were removed in cleanup. No test email was sent.
+- Final frontend proxy checks passed: `/api/categories` and `/` returned 200; guest `/api/auth/me` returned the expected 401. Git whitespace validation passed.
+- Architecture, schema, findings, and task-plan documentation were updated with the resulting behavior.
+
+### Remaining audit findings
+
+- [ ] Unknown category slugs still return unrelated feed listings instead of an empty result.
+- [ ] Deleted listings still appear in saved favorites.
+- [ ] `/listings/[id]/edit` still returns 404; the owner editor remains to be built.
+- [ ] Source review: feed pagination UI, photo-thumbnail selection, and persisted favorite-heart initialization remain unfinished.
+- [ ] Deploy the updated backend to Render and verify production behavior.
+
+---
+
 ## Current System Status
+
+Deployment entries below record the existing topology. The October 2 backend fixes are verified locally and await Render deployment.
 
 | Component         | Status           | URL                        |
 |-------------------|------------------|----------------------------|
@@ -181,7 +232,10 @@ _Last updated: 2026-09-06_
 ### Open Items
 - [ ] Listing edit page (`/listings/[id]/edit`) — route exists in `ListingActions.tsx` but page not built
 - [ ] Cursor-based pagination UI controls/load-more experience on feed
-- [ ] Replace profile avatar `<img>` with `next/image` to clear remaining lint warning
+- [x] Profile avatar already uses `next/image` — confirmed during repository review; no new avatar code was needed
+- [ ] Return an empty result for unknown category slugs
+- [ ] Exclude deleted listings from favorites and keep the saved-list UI in sync after removal
+- [ ] Enable listing photo-thumbnail selection and initialize favorite hearts from persisted state
 - [ ] Admin/internal flow to create or activate a user's initial `service_profiles` row
 - [ ] Future monthly service billing automation
 
@@ -191,7 +245,9 @@ _Last updated: 2026-09-06_
 
 | Risk | Mitigation | Status |
 |------|-----------|--------|
-| Listing limit bypass | Server-side guard in `checkListingLimit()` | ✅ Implemented |
+| Listing limit bypass | Service checks plus serialized database trigger for creation/reactivation/category changes | ✅ Implemented |
+| Old sessions survive password reset | Atomic session-version increment plus per-request database version check | ✅ Verified locally; API deployment pending |
+| Inactive accounts retain API/contact access | Central account activity check for protected and optional authentication | ✅ Verified locally; API deployment pending |
 | Image upload abuse | Max 10 images, 5MB each (validated client-side and server-side) | ✅ Implemented |
 | Phone number scraping | Auth gate: `getItemById` hides phone/email for guests | ✅ Implemented |
 | Schema drift | `drizzle-kit generate + migrate` only — no `db.push` in prod | ✅ Policy set |

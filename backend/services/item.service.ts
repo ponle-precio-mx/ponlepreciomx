@@ -1,20 +1,22 @@
 import { db } from "../db/index.js";
 import { items, itemImages, categories } from "../db/schema.js";
-import { eq, and, lt, desc, count, gte, lte, ilike, or } from "drizzle-orm";
+import { eq, and, lt, desc, count, gte, lte, ilike, or, ne } from "drizzle-orm";
 import type { CreateItemInput, UpdateItemInput, ItemFilters } from "../lib/validators.js";
 import type { SQL } from "drizzle-orm";
 import { decodeFeedCursor, encodeFeedCursor } from "../lib/feedCursor.js";
+import { rethrowListingWriteError } from "../lib/listingErrors.js";
 
-export async function checkListingLimit(userId: string, categoryId: string): Promise<void> {
+export async function checkListingLimit(userId: string, categoryId: string, excludeItemId?: string): Promise<void> {
   const category = await db.query.categories.findFirst({ where: eq(categories.id, categoryId) });
   if (!category) throw new Error("Category not found");
-  if (!category.hasLimit || !category.freeLimit) return;
+  if (!category.hasLimit || category.freeLimit === null) return;
   const [{ value }] = await db
     .select({ value: count() })
     .from(items)
-    .where(and(eq(items.userId, userId), eq(items.categoryId, categoryId), eq(items.status, "active")));
+    .where(and(eq(items.userId, userId), eq(items.categoryId, categoryId), eq(items.status, "active"),
+      excludeItemId ? ne(items.id, excludeItemId) : undefined));
   if (Number(value) >= category.freeLimit) {
-    throw new Error(`Free listing limit reached for ${category.name}. Upgrade to post more.`);
+    throw new Error(`Free listing limit reached for ${category.name}.`);
   }
 }
 
@@ -29,7 +31,7 @@ export async function createItem(userId: string, input: CreateItemInput) {
     priceType: input.priceType,
     condition: input.condition,
     location: input.location ?? null,
-  }).returning();
+  }).returning().catch(rethrowListingWriteError);
   if (input.imageUrls.length > 0) {
     await db.insert(itemImages).values(
       input.imageUrls.map((url, i) => ({ itemId: item.id, url, order: i }))
@@ -112,7 +114,13 @@ export async function updateItem(userId: string, itemId: string, input: UpdateIt
   const item = await db.query.items.findFirst({ where: eq(items.id, itemId) });
   if (!item) throw new Error("Item not found");
   if (item.userId !== userId) throw new Error("Forbidden");
+  const targetCategoryId = input.categoryId ?? item.categoryId;
+  const targetStatus = input.status ?? item.status;
+  if (targetStatus === "active" && (item.status !== "active" || targetCategoryId !== item.categoryId)) {
+    await checkListingLimit(userId, targetCategoryId, itemId);
+  }
   const [updated] = await db.update(items).set({
+    ...(input.categoryId && { categoryId: input.categoryId }),
     ...(input.title && { title: input.title }),
     ...(input.description !== undefined && { description: input.description }),
     ...(input.price !== undefined && { price: String(input.price) }),
@@ -121,7 +129,7 @@ export async function updateItem(userId: string, itemId: string, input: UpdateIt
     ...(input.status && { status: input.status }),
     ...(input.location !== undefined && { location: input.location }),
     updatedAt: new Date(),
-  }).where(eq(items.id, itemId)).returning();
+  }).where(eq(items.id, itemId)).returning().catch(rethrowListingWriteError);
   if (input.imageUrls) {
     await db.delete(itemImages).where(eq(itemImages.itemId, itemId));
     if (input.imageUrls.length > 0) {

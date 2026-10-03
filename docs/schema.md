@@ -31,6 +31,7 @@ categories
 | name         | varchar(100) | NOT NULL                         | Display name                  |
 | email        | varchar(255) | NOT NULL, UNIQUE                 | Login identifier              |
 | password_hash| text         | NOT NULL                         | bcrypt hash (12 rounds)       |
+| session_version | integer   | NOT NULL, DEFAULT 0              | JWT version; incremented atomically on password reset |
 | phone        | varchar(20)  | NULLABLE                         | Hidden from guests (gated)    |
 | email_verified_at | timestamp | NULLABLE                       | Trust badge; does not gate posting |
 | phone_verified_at | timestamp | NULLABLE                       | Reserved for future phone verification |
@@ -270,6 +271,7 @@ export const users = pgTable('users', {
   name: varchar('name', { length: 100 }).notNull(),
   email: varchar('email', { length: 255 }).notNull().unique(),
   passwordHash: text('password_hash').notNull(),
+  sessionVersion: integer('session_version').notNull().default(0),
   phone: varchar('phone', { length: 20 }),
   emailVerifiedAt: timestamp('email_verified_at'),
   phoneVerifiedAt: timestamp('phone_verified_at'),
@@ -469,6 +471,8 @@ export type NewFavorite = typeof favorites.$inferInsert;
 ---
 
 ## Migration Strategy
+
+Migrations `0007` and `0008` add `users.session_version` and the active listing-limit trigger. The custom trigger/function lives in committed SQL rather than the Drizzle table declaration. It serializes limited-category slot acquisition with a user-row lock and a fresh count under the application's default PostgreSQL `READ COMMITTED` isolation. It covers inserts, reactivation, and category/owner changes, including direct database writes. Existing rows are not deleted or rewritten by this guard.
 
 ```bash
 # Generate migration (loads backend/.env)

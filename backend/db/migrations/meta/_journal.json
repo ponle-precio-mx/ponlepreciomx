@@ -50,6 +50,20 @@
       "when": 1788488232631,
       "tag": "0006_fantastic_human_robot",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1790985681285,
+      "tag": "0007_fair_triathlon",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1790985903717,
+      "tag": "0008_listing_limit_guard",
+      "breakpoints": true
     }
   ]
 }

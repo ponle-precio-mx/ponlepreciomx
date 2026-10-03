@@ -1,6 +1,6 @@
 # Task Plan — Marketplace
 
-_Last updated: 2026-09-06_
+_Last updated: 2026-10-02_
 
 ---
 
@@ -115,7 +115,22 @@ _Last updated: 2026-09-06_
 
 ---
 
+## Security Fixes — 2026-10-02 ✅
+- [x] Revoke all existing sessions after password reset using a DB session version
+- [x] Enforce active-account validation on every protected/optional authenticated request
+- [x] Enforce listing limits on reactivation and category changes, including concurrent requests
+- [x] Apply session-version and listing-limit guard migrations to the configured database
+- [x] Add opt-in integration regressions with fixture cleanup
+- [x] Verify backend build, 13 unit tests, and 3 integration tests
+- [x] Record the ordered fixes, migrations, evidence, and remaining findings in `progress.md`
+- [ ] Deploy the updated API and repeat production smoke checks
+
+Detailed change history: [October 2 security fixes](progress.md#2026-10-02--security-and-listing-limit-fixes).
+
+---
+
 ## Phase 5 — Deployment (In Progress)
+
 - [x] Deploy `backend/` to Render
 - [x] Deploy `frontend/` to Vercel
 - [x] Set core environment variables in both platforms
@@ -130,7 +145,11 @@ _Last updated: 2026-09-06_
 - [ ] Automate monthly service fees when payment flow is ready
 - [ ] Listing edit page (`/listings/[id]/edit`)
 - [ ] Cursor-based pagination UI on feed (backend returns `nextCursor`)
-- [ ] Replace profile avatar `<img>` with `next/image`
+- [x] Confirm profile avatar uses `next/image` (already implemented)
+- [ ] Return empty feed results for unknown category slugs
+- [ ] Exclude deleted listings from favorites and remove unsaved cards immediately
+- [ ] Initialize feed/detail favorite hearts from persisted saved state
+- [ ] Add listing photo-thumbnail selection
 - [ ] ~~Chat / WebSockets~~ — not in MVP
 - [ ] ~~Notifications~~ — not in MVP
 - [ ] ~~Payments / Stripe~~ — not in MVP

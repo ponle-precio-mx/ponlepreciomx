@@ -2,7 +2,7 @@ import { Router } from "express";
 import { forgotPasswordSchema, loginSchema, registerSchema, resetPasswordSchema } from "../../lib/validators.js";
 import { getSessionUserById, loginUser, registerUser } from "../../services/user.service.js";
 import { requestPasswordReset, resetPassword } from "../../services/password-reset.service.js";
-import { signToken, setAuthCookie, clearAuthCookie, verifyToken } from "../../lib/auth.js";
+import { signToken, setAuthCookie, clearAuthCookie, getCurrentUser } from "../../lib/auth.js";
 
 export const authRouter = Router();
 
@@ -11,7 +11,7 @@ authRouter.post("/register", async (req, res) => {
   try {
     const data = registerSchema.parse(req.body);
     const user = await registerUser(data);
-    const token = await signToken({ id: user.id, email: user.email, role: user.role });
+    const token = await signToken({ id: user.id, email: user.email, role: user.role, sessionVersion: user.sessionVersion });
     setAuthCookie(res, token);
     res.status(201).json({ user: { id: user.id, name: user.name, email: user.email } });
   } catch (err) {
@@ -25,7 +25,7 @@ authRouter.post("/login", async (req, res) => {
   try {
     const { email, password } = loginSchema.parse(req.body);
     const user = await loginUser(email, password);
-    const token = await signToken({ id: user.id, email: user.email, role: user.role });
+    const token = await signToken({ id: user.id, email: user.email, role: user.role, sessionVersion: user.sessionVersion });
     setAuthCookie(res, token);
     res.json({ user: { id: user.id, name: user.name, email: user.email } });
   } catch (err) {
@@ -81,8 +81,8 @@ authRouter.get("/me", async (req, res) => {
   const token = req.cookies?.marketplace_token;
   if (!token) { res.status(401).json({ error: "Not authenticated" }); return; }
   try {
-    const payload = await verifyToken(token);
-    if (!payload) { res.status(401).json({ error: "Invalid session" }); return; }
+    const payload = await getCurrentUser(req);
+    if (!payload) { clearAuthCookie(res); res.status(401).json({ error: "Invalid session" }); return; }
     const user = await getSessionUserById(payload.id);
     if (!user) { res.status(401).json({ error: "Invalid session" }); return; }
     res.json({ user });

@@ -13,7 +13,7 @@ export async function registerUser(input: RegisterInput) {
     email: input.email,
     passwordHash,
     phone: input.phone ?? null,
-  }).returning({ id: users.id, email: users.email, name: users.name, role: users.role });
+  }).returning({ id: users.id, email: users.email, name: users.name, role: users.role, sessionVersion: users.sessionVersion });
   return user;
 }
 
@@ -22,7 +22,7 @@ export async function loginUser(email: string, password: string) {
   if (!user || !user.isActive) throw new Error("Invalid credentials");
   const valid = await bcrypt.compare(password, user.passwordHash);
   if (!valid) throw new Error("Invalid credentials");
-  return { id: user.id, email: user.email, name: user.name, role: user.role };
+  return { id: user.id, email: user.email, name: user.name, role: user.role, sessionVersion: user.sessionVersion };
 }
 
 export async function getSessionUserById(id: string) {
