@@ -7,6 +7,7 @@ import {
   loginSchema,
   registerSchema,
   resetPasswordSchema,
+  updateItemSchema,
 } from "../lib/validators.js";
 
 test("auth schemas accept valid credentials and reject weak passwords", () => {
@@ -61,4 +62,12 @@ test("item filter schema trims search and coerces pagination limits", () => {
   assert.equal(parsed.q, "bici");
   assert.equal(parsed.limit, 12);
   assert.equal(itemFiltersSchema.safeParse({ limit: "51" }).success, false);
+});
+
+test("listing edits allow status-only updates but require one to ten photos when replacing them", () => {
+  assert.equal(updateItemSchema.safeParse({ status: "sold" }).success, true);
+  assert.equal(updateItemSchema.safeParse({ categoryId: "11111111-1111-4111-8111-111111111111" }).success, true);
+  assert.equal(updateItemSchema.safeParse({ imageUrls: [] }).success, false);
+  assert.equal(updateItemSchema.safeParse({ imageUrls: ["https://example.com/photo.jpg"] }).success, true);
+  assert.equal(updateItemSchema.safeParse({ imageUrls: Array(11).fill("https://example.com/photo.jpg") }).success, false);
 });

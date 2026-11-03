@@ -63,76 +63,31 @@ test("password reset revokes every old session and allows a fresh login", async 
   }
 });
 
-test("listing limits cover category moves, reactivation, zero slots, and concurrent writes", async () => {
+test("free articles support concurrent creation, category moves and reactivation without quotas", async () => {
   let userId: string | undefined;
-  const categoryIds: string[] = [];
   try {
     const registered = await request("/api/auth/register", undefined, {
-      name: "Listing limit regression", email: `limits-${randomUUID()}@example.invalid`, password: randomBytes(24).toString("base64url"),
+      name: "Free article regression", email: `free-${randomUUID()}@example.invalid`, password: randomBytes(24).toString("base64url"),
     });
     userId = registered.data?.user?.id;
     assert.equal(registered.status, 201);
     assert.ok(userId);
-    const marker = randomUUID();
-    const fixtureCategories = await db.insert(categories).values([
-      { name: `Limit ${marker}`, slug: `limit-${marker}`, hasLimit: true, freeLimit: 1 },
-      { name: `Unlimited ${marker}`, slug: `unlimited-${marker}`, hasLimit: false },
-      { name: `Zero ${marker}`, slug: `zero-${marker}`, hasLimit: true, freeLimit: 0 },
-    ]).returning();
-    categoryIds.push(...fixtureCategories.map(c => c.id));
-    const [limited, unlimited, zero] = fixtureCategories;
-    const payload = { categoryId: limited.id, title: "Limit regression fixture", price: 1, condition: "good", imageUrls: ["https://example.invalid/test.png"] };
-    const create = (categoryId = limited.id) => request("/api/items", registered.cookie, { ...payload, categoryId });
-    const patch = (id: string, body: unknown) => request(`/api/items/${id}`, registered.cookie, body, "PATCH");
-    const first = await create();
-    assert.equal(first.status, 201);
-    assert.equal((await create()).status, 400);
-    assert.equal((await patch(first.data.id, { price: 2 })).status, 200);
-    assert.equal((await patch(first.data.id, { categoryId: limited.id })).status, 200);
-    const other = await create(unlimited.id);
-    assert.equal(other.status, 201);
-    assert.equal((await patch(other.data.id, { categoryId: limited.id })).status, 400);
-    assert.equal((await request(`/api/items/${other.data.id}`)).data.categoryId, unlimited.id);
-
-    assert.equal((await patch(first.data.id, { status: "draft" })).status, 200);
-    const second = await create();
-    assert.equal(second.status, 201);
-    assert.equal((await patch(first.data.id, { status: "active" })).status, 400);
-    assert.equal((await patch(second.data.id, { status: "sold" })).status, 200);
-    assert.equal((await patch(first.data.id, { status: "active" })).status, 200);
-    assert.equal((await patch(first.data.id, { categoryId: unlimited.id })).status, 200);
-    assert.equal((await patch(second.data.id, { status: "active" })).status, 200);
-    assert.equal((await request(`/api/items/${first.data.id}`)).data.categoryId, unlimited.id);
-
-    await db.delete(items).where(eq(items.userId, userId));
-    const apiRace = await Promise.all(Array.from({ length: 4 }, () => create()));
-    assert.equal(apiRace.filter(r => r.status === 201).length, 1);
-    assert.equal(apiRace.filter(r => r.status === 400 && /listing limit/i.test(r.data.error)).length, 3);
-
-    // Bypass service preflight to prove the database guard handles races itself.
-    await db.delete(items).where(eq(items.userId, userId));
-    const values = { userId, categoryId: limited.id, title: "Concurrent DB fixture", price: "1", condition: "good" as const };
+    const rows = await db.query.categories.findMany();
+    const free = rows.filter(row => !["vehicles", "real-estate"].includes(row.slug));
+    assert.ok(free.length >= 2);
+    const payload = { categoryId: free[0].id, title: "Free article fixture", price: 1, condition: "good", imageUrls: ["https://example.invalid/test.png"] };
+    const created = await Promise.all(Array.from({ length: 4 }, () => request("/api/items", registered.cookie, payload)));
+    assert.ok(created.every(row => row.status === 201 && row.data.status === "active"));
+    const id = created[0].data.id;
+    assert.equal((await request(`/api/items/${id}`, registered.cookie, { status: "draft" }, "PATCH")).status, 200);
+    assert.equal((await request(`/api/items/${id}`, registered.cookie, { status: "active", categoryId: free[1].id }, "PATCH")).status, 200);
+    const values = { userId, categoryId: free[0].id, title: "Free DB fixture", price: "1", condition: "good" as const };
     const inserts = await Promise.allSettled(Array.from({ length: 4 }, () => db.insert(items).values(values).returning()));
-    assert.equal(inserts.filter(r => r.status === "fulfilled").length, 1);
-    assert.equal(inserts.filter(r => r.status === "rejected").length, 3);
-    await db.delete(items).where(eq(items.userId, userId));
-    const drafts = await db.insert(items).values(Array.from({ length: 4 }, () => ({ ...values, status: "draft" as const }))).returning();
-    const activations = await Promise.allSettled(drafts.map(item => db.update(items).set({ status: "active" }).where(eq(items.id, item.id)).returning()));
-    assert.equal(activations.filter(r => r.status === "fulfilled").length, 1);
-    assert.equal(activations.filter(r => r.status === "rejected").length, 3);
-    await db.delete(items).where(eq(items.userId, userId));
-    const movers = await db.insert(items).values(Array.from({ length: 4 }, () => ({ ...values, categoryId: unlimited.id }))).returning();
-    const moves = await Promise.allSettled(movers.map(item => db.update(items).set({ categoryId: limited.id }).where(eq(items.id, item.id)).returning()));
-    assert.equal(moves.filter(r => r.status === "fulfilled").length, 1);
-    assert.equal(moves.filter(r => r.status === "rejected").length, 3);
-    assert.equal((await create(zero.id)).status, 400);
-    await assert.rejects(db.insert(items).values({ ...values, categoryId: zero.id }).returning());
+    assert.equal(inserts.filter(row => row.status === "fulfilled").length, 4);
   } finally {
     if (userId) await db.delete(users).where(eq(users.id, userId));
-    for (const id of categoryIds) await db.delete(categories).where(eq(categories.id, id));
   }
 });
-
 test("inactive and deleted accounts cannot use protected APIs or view seller contacts", async () => {
   const email = `inactive-${randomUUID()}@example.invalid`;
   const password = randomBytes(24).toString("base64url");

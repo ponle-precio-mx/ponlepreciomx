@@ -5,8 +5,10 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ImageUploader } from "@/components/ImageUploader";
 import { useAuth } from "@/hooks/useAuth";
+import { serviceCategories } from "@/lib/serviceCategories";
 
 interface ServiceProfile {
+  publication?: { id: string; status: string; expiresAt: string | null; content: Partial<ServiceProfile> } | null;
   businessName: string;
   category: string;
   logoUrl?: string | null;
@@ -30,6 +32,8 @@ export default function ManageServicePage() {
   const [logoUrls, setLogoUrls] = useState<string[]>([]);
   const [imageUrls, setImageUrls] = useState<string[]>([]);
   const [submitting, setSubmitting] = useState(false);
+  const [logoUploading, setLogoUploading] = useState(false);
+  const [projectsUploading, setProjectsUploading] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [form, setForm] = useState({
@@ -71,21 +75,22 @@ export default function ManageServicePage() {
 
         const profile = data as ServiceProfile;
         setService(profile);
-        setLogoUrls(profile.logoUrl ? [profile.logoUrl] : []);
-        setImageUrls(profile.projectImageUrls ?? []);
+        const edit = profile.publication ? { ...profile, ...profile.publication.content } : { ...profile, headline: "", description: "", skills: [], projectImageUrls: [], startingPrice: null, responseTime: "" };
+        setLogoUrls(edit.logoUrl ? [edit.logoUrl] : []);
+        setImageUrls(edit.projectImageUrls ?? []);
         setForm({
-          businessName: profile.businessName ?? "",
-          category: profile.category ?? "",
-          headline: profile.headline ?? "",
-          description: profile.description ?? "",
-          skills: (profile.skills ?? []).join("\n"),
-          startingPrice: profile.startingPrice ? String(profile.startingPrice) : "",
-          pricingUnit: profile.pricingUnit ?? "servicio",
-          phone: profile.phone ?? "",
-          whatsapp: profile.whatsapp ?? "",
-          location: profile.location ?? "",
-          yearsInBusiness: profile.yearsInBusiness != null ? String(profile.yearsInBusiness) : "",
-          responseTime: profile.responseTime ?? "",
+          businessName: edit.businessName ?? "",
+          category: edit.category ?? "",
+          headline: edit.headline ?? "",
+          description: edit.description ?? "",
+          skills: (edit.skills ?? []).join("\n"),
+          startingPrice: edit.startingPrice ? String(edit.startingPrice) : "",
+          pricingUnit: edit.pricingUnit ?? "servicio",
+          phone: edit.phone ?? "",
+          whatsapp: edit.whatsapp ?? "",
+          location: edit.location ?? "",
+          yearsInBusiness: edit.yearsInBusiness != null ? String(edit.yearsInBusiness) : "",
+          responseTime: edit.responseTime ?? "",
         });
       } catch (err) {
         setError(err instanceof Error ? err.message : "Algo salio mal");
@@ -104,13 +109,14 @@ export default function ManageServicePage() {
 
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
+    if (submitting || logoUploading || projectsUploading) return;
     setSubmitting(true);
     setError("");
     setNotice("");
 
     try {
-      const res = await fetch("/api/services/me", {
-        method: "PATCH",
+      const res = await fetch(service?.publication ? "/api/services/me" : "/api/services/me/publication", {
+        method: service?.publication ? "PATCH" : "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           ...form,
@@ -131,7 +137,7 @@ export default function ManageServicePage() {
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error ?? "No se pudo guardar el servicio");
       setService(data);
-      setNotice("Servicio actualizado.");
+      setNotice(service?.publication ? "Servicio actualizado. La publicación depende de su autorización vigente." : "Nueva publicación enviada para autorización. Tu perfil de negocio se conserva.");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Algo salio mal");
     } finally {
@@ -146,13 +152,14 @@ export default function ManageServicePage() {
       <div className="page-header">
         <div>
           <h1>Mi servicio</h1>
-          <p className="form-hint">Edita el servicio que el equipo activo para tu cuenta.</p>
+          <p className="form-hint">Tu perfil de negocio se conserva. Su publicación requiere autorización y vigencia del equipo.</p>
         </div>
         <Link href="/services" className="btn btn-ghost btn-sm">Volver</Link>
       </div>
 
       {error && <div className="alert alert-error" style={{ marginBottom: "1.25rem" }}>{error}</div>}
       {notice && <div className="alert alert-success" style={{ marginBottom: "1.25rem" }}>{notice}</div>}
+      {service && <div className="admin-section"><p>{service.publication ? service.publication.expiresAt ? `Vencimiento: ${new Date(service.publication.expiresAt).toLocaleString("es-MX")}. Al vencer se oculta y tienes siete días para renovar antes de eliminar la publicación.` : "Publicación pendiente de autorización." : "No tienes una publicación conservada. Ingresa los datos para crear una nueva y solicitar autorización."}</p>{service.publication?.status === "active" && <button className="btn btn-outline" type="button" disabled={submitting} onClick={async () => { setSubmitting(true); setError(""); try { const res = await fetch("/api/services/me/publication/withdraw", { method: "POST" }); if (!res.ok) throw new Error("No se pudo retirar la publicación."); setService(await (await fetch("/api/services/me", { cache: "no-store" })).json()); setNotice("Publicación retirada. Una renovación no la volverá a publicar automáticamente."); } catch (err) { setError(err instanceof Error ? err.message : "No se pudo retirar."); } finally { setSubmitting(false); } }}>Retirar publicación</button>}</div>}
 
       {!service && !error ? (
         <div className="empty-state">
@@ -167,7 +174,8 @@ export default function ManageServicePage() {
 
           <div className="form-group">
             <label className="form-label" htmlFor="service-category">Categoria</label>
-            <input id="service-category" className="form-input" value={form.category} required maxLength={120} onChange={(e) => set("category", e.target.value)} />
+            <input id="service-category" className="form-input" list="service-category-options" value={form.category} required maxLength={120} onChange={(e) => set("category", e.target.value)} />
+            <datalist id="service-category-options">{serviceCategories.map((name) => <option key={name} value={name} />)}</datalist>
           </div>
 
           <div className="form-group">
@@ -178,7 +186,7 @@ export default function ManageServicePage() {
           <div className="form-group">
             <label className="form-label">Logo o imagen del servicio</label>
             <p className="form-hint">Esta imagen identificara tu negocio en la lista de servicios.</p>
-            <ImageUploader value={logoUrls} onChange={setLogoUrls} maxFiles={1} />
+            <ImageUploader value={logoUrls} onChange={setLogoUrls} maxFiles={1} disabled={submitting} onUploadingChange={setLogoUploading} />
           </div>
 
           <div className="form-group">
@@ -188,7 +196,7 @@ export default function ManageServicePage() {
 
           <div className="form-group">
             <label className="form-label">Proyectos destacados</label>
-            <ImageUploader value={imageUrls} onChange={setImageUrls} maxFiles={6} />
+            <ImageUploader value={imageUrls} onChange={setImageUrls} maxFiles={6} disabled={submitting} onUploadingChange={setProjectsUploading} />
           </div>
 
           <div className="service-form-grid">
@@ -234,8 +242,8 @@ export default function ManageServicePage() {
             <textarea id="skills" className="form-textarea" placeholder="Una especialidad por linea" value={form.skills} maxLength={1000} onChange={(e) => set("skills", e.target.value)} />
           </div>
 
-          <button className="btn btn-primary btn-lg btn-full" type="submit" disabled={submitting}>
-            {submitting ? "Guardando..." : "Guardar servicio"}
+          <button className="btn btn-primary btn-lg btn-full" type="submit" disabled={submitting || logoUploading || projectsUploading}>
+            {submitting ? "Guardando..." : logoUploading || projectsUploading ? "Espera a que terminen las fotos" : service.publication ? "Guardar servicio" : "Crear publicación y solicitar autorización"}
           </button>
         </form>
       ) : null}

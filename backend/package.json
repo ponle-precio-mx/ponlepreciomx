@@ -4,13 +4,16 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "admin:bootstrap": "node dist/src/scripts/bootstrap-admin.js",
+    "publications:expire": "node dist/src/scripts/expire-publications.js",
     "dev": "tsx watch src/index.ts",
     "test": "node --import tsx --test tests/*.test.ts",
     "test:integration": "node --import tsx --test tests/integration/*.test.ts",
+    "test:isolated": "npm run build && node --test dist/tests/isolated/*.test.js",
     "build": "tsc",
     "start": "node dist/src/index.js",
-    "db:generate": "dotenv -e .env drizzle-kit generate",
-    "db:migrate": "dotenv -e .env drizzle-kit migrate",
+    "db:generate": "dotenv -e .env -- drizzle-kit generate",
+    "db:migrate": "dotenv -e .env -- drizzle-kit migrate",
     "db:studio": "dotenv -e .env drizzle-kit studio",
     "db:seed": "dotenv -e .env -- npx tsx db/seed.ts"
   },
@@ -28,6 +31,7 @@
     "zod": "^4.3.6"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "^0.5.8",
     "@types/bcryptjs": "^2.4.6",
     "@types/cookie-parser": "^1.4.9",
     "@types/cors": "^2.8.17",

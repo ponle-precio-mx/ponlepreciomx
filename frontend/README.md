@@ -1,36 +1,33 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# ProNSer — frontend
 
-## Getting Started
+Interfaz en español construida con Next.js 15. La API Express está en `../backend`; el frontend consulta esa API mediante `BACKEND_URL` y redirige `/api/*` hacia ella.
 
-First, run the development server:
+## Ejecutar localmente
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+La API debe estar ejecutándose en `http://localhost:4000` con su base de datos configurada. Crea `frontend/.env.local` con:
+
+```dotenv
+BACKEND_URL=http://localhost:4000
+NEXT_PUBLIC_APP_URL=http://localhost:3000
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Desde `frontend/`, instala dependencias y arranca Next.js:
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+```powershell
+npm.cmd install
+npm.cmd run dev
+```
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+Abre `http://localhost:3000`. Para comprobar la versión de producción usa `npm.cmd run build`; `npm.cmd test` ejecuta las pruebas de paginación del feed.
 
-## Learn More
+## Rutas principales
 
-To learn more about Next.js, take a look at the following resources:
+- `/`: anuncios y categorías de artículos; carrusel promocional debajo de la barra de categorías.
+- `/services`: el mismo carrusel debajo de la navbar y un directorio sin imágenes con 31 especialidades más `Otros`. Las tarjetas abren `/services?category=...`, con la lista de proveedores y su panel de detalle. Las búsquedas `?q=...` abren resultados directamente.
+- `/services/manage`: editor para un proveedor con perfil asignado; la publicación requiere aprobación para aparecer en el directorio.
+- `/listings/new`, `/listings/manage`, `/listings/[id]/edit`: creación y gestión de anuncios.
+- `/admin`: gestión de clientes y autorizaciones; exige una sesión administrativa vigente.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+Las especialidades están definidas en `lib/serviceCategories.ts` a partir de `Los 30 servicios más solicitados en Sonora y México.docx` (el documento contiene 31 especialidades nombradas y `Otros`). Los tres banners actuales se editan en `components/PromoCarousel.tsx`; no existe aún un gestor de campañas publicitarias.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Consulta `../docs/architecture.md` para el flujo completo y `../docs/progress.md` para el registro de cambios. No guardes credenciales del backend en variables `NEXT_PUBLIC_*`.

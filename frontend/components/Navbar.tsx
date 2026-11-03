@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useState } from "react";
-import { Heart, Plus, User, Search, LogOut } from "lucide-react";
+import { Heart, Plus, User, Search, LogOut, ClipboardList, Shield, BriefcaseBusiness } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
 
 export function Navbar() {
@@ -16,7 +16,9 @@ export function Navbar() {
     e.preventDefault();
     const search = query.trim();
     if (!search) return;
-    router.push(`${isServices ? "/services" : "/"}?q=${encodeURIComponent(search)}`);
+    const params = new URLSearchParams(pathname === "/" ? window.location.search : "");
+    params.set("q", search);
+    router.push(`${isServices ? "/services" : "/"}?${params}`);
   };
 
   return (
@@ -24,7 +26,7 @@ export function Navbar() {
       <div className="container">
         <div className="navbar-top">
           <Link href="/" className="navbar-logo">
-            ProNSer
+            Ponle Precio
           </Link>
 
           <div className="navbar-tabs" aria-label="Secciones principales">
@@ -50,12 +52,17 @@ export function Navbar() {
           <div className="navbar-actions">
             {user ? (
               <>
+                {user.role === "admin" && <Link href="/admin" className="nav-icon-btn" aria-label="Administración" title="Administración" id="nav-admin-btn"><Shield size={18} /></Link>}
+                <Link href="/services/manage" className="nav-icon-btn" aria-label="Mi servicio" title="Mi servicio"><BriefcaseBusiness size={18} /></Link>
                 <Link
                   href="/listings/new"
                   className="btn btn-primary btn-sm"
                   id="nav-post-btn"
                 >
                   <Plus size={15} /> Publicar
+                </Link>
+                <Link href="/listings/manage" className="nav-icon-btn" aria-label="Mis anuncios" title="Mis anuncios" id="nav-manage-listings-btn">
+                  <ClipboardList size={18} />
                 </Link>
                 <Link
                   href="/favorites"

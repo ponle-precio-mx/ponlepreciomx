@@ -13,7 +13,7 @@ authRouter.post("/register", async (req, res) => {
     const user = await registerUser(data);
     const token = await signToken({ id: user.id, email: user.email, role: user.role, sessionVersion: user.sessionVersion });
     setAuthCookie(res, token);
-    res.status(201).json({ user: { id: user.id, name: user.name, email: user.email } });
+    res.status(201).json({ user: { id: user.id, name: user.name, email: user.email, role: user.role } });
   } catch (err) {
     const msg = err instanceof Error ? err.message : "Registration failed";
     res.status(400).json({ error: msg });
@@ -27,7 +27,7 @@ authRouter.post("/login", async (req, res) => {
     const user = await loginUser(email, password);
     const token = await signToken({ id: user.id, email: user.email, role: user.role, sessionVersion: user.sessionVersion });
     setAuthCookie(res, token);
-    res.json({ user: { id: user.id, name: user.name, email: user.email } });
+    res.json({ user: { id: user.id, name: user.name, email: user.email, role: user.role } });
   } catch (err) {
     const msg = err instanceof Error ? err.message : "Login failed";
     res.status(401).json({ error: msg });

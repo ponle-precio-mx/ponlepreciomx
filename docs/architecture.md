@@ -1,6 +1,6 @@
 # Architecture — Marketplace Platform
 
-_Last updated: 2026-10-02_
+_Last updated: 2026-11-03_
 
 ---
 
@@ -70,7 +70,7 @@ Marketplace/
 ├── frontend/                    ← Next.js 15.3.9 UI — zero DB/server deps
 │   ├── app/
 │   │   ├── layout.tsx           ← Root layout, lang="es", AuthProvider
-│   │   ├── page.tsx             ← Feed (fetches /api/categories + /api/items)
+│   │   ├── page.tsx             ← Feed, centered category bar and promotional carousel
 │   │   ├── not-found.tsx        ← 404 page
 │   │   ├── globals.css          ← Design system tokens, minimalist light theme
 │   │   ├── auth/
@@ -78,24 +78,31 @@ Marketplace/
 │   │   │   └── register/page.tsx
 │   │   ├── listings/
 │   │   │   ├── new/page.tsx     ← Create listing form + ImageUploader
-│   │   │   └── [id]/page.tsx   ← Listing detail (fetches /api/items/:id)
+│   │   │   ├── manage/page.tsx  ← Owner's active/sold/draft listings
+│   │   │   ├── [id]/page.tsx    ← Public listing detail (active only)
+│   │   │   └── [id]/edit/page.tsx ← Private owner editor
 │   │   ├── users/
 │   │   │   └── [id]/page.tsx   ← User profile (fetches /api/users/:id)
 │   │   ├── services/
-│   │   │   ├── page.tsx         ← Public service list/detail
+│   │   │   ├── page.tsx         ← Service category directory; filtered provider list/detail
 │   │   │   └── manage/page.tsx  ← Assigned provider editor
 │   │   └── favorites/page.tsx   ← Saved listings (client-side, /api/favorites)
 │   ├── components/
 │   │   ├── Navbar.tsx           ← Logo, search, auth buttons
 │   │   ├── CategoryBar.tsx      ← Underline-tab category navigation
+│   │   ├── PromoCarousel.tsx    ← Shared home/services promotional banners
 │   │   ├── ListingCard.tsx      ← Card with image, price, title, favorite toggle
 │   │   ├── ListingActions.tsx   ← Contact gate / favorite / edit buttons
+│   │   ├── EditListingForm.tsx  ← Prefilled owner edit/status/delete controls
 │   │   ├── ImageUploader.tsx    ← Drag-drop uploader through backend → R2
 │   │   ├── EditServiceButton.tsx ← Owner-only service edit action
 │   │   └── AuthProvider.tsx     ← React context for auth state
 │   ├── hooks/
 │   │   └── useAuth.ts           ← AuthContext consumer + provider logic
 │   ├── lib/
+│   │   ├── ownerApi.ts          ← Server-only session forwarding; no DB dependencies
+│   │   ├── listings.ts          ← Client-safe owner listing types/status labels
+│   │   ├── serviceCategories.ts ← Public specialty catalog from supplied document
 │   │   └── utils.ts             ← formatPrice(), timeAgo() — client-safe only
 │   ├── next.config.ts           ← /api/* rewrite → http://localhost:4000
 │   ├── package.json             ← UI deps only (next, react, lucide-react, etc.)
@@ -120,7 +127,7 @@ Browser fetch('/api/items')
     → requireAuth (reads httpOnly cookie, verifies JWT)
     → Zod parse(req.body)
     → service layer (item.service.ts)
-        → checkListingLimit()
+        → paid authorization / available category capacity
         → db.insert(items)
         → db.insert(item_images)
     → res.status(201).json(item)
@@ -146,7 +153,7 @@ createItem(userId, data)         → limit check → insert item + images
 getItemById(id, viewerId)        → conditional phone/email exposure
 updateItem(userId, itemId, data) → ownership guard → update
 deleteItem(userId, itemId)        → ownership guard → soft-delete
-checkListingLimit(userId, catId) → throws if free limit exceeded
+paid activation                → current authorization / category capacity check
 ```
 
 ### Layer 4 — Data Layer (`backend/db/`)
@@ -167,6 +174,8 @@ Drizzle ORM queries against Neon PostgreSQL. Custom SQL migrations provide the d
 | GET    | /api/categories         | No   | All categories (1h cache)            |
 | GET    | /api/items              | No   | List/search items (q, filters, cursor) |
 | POST   | /api/items              | Yes  | Create listing (limit enforced)      |
+| GET    | /api/items/mine         | Yes  | Current owner's active/sold/draft listings; excludes deleted; no-store |
+| GET    | /api/items/:id/manage   | Yes (owner) | Private editable fields and ordered photos, without incrementing views |
 | GET    | /api/items/:id          | No   | Item detail (phone hidden if guest)  |
 | PATCH  | /api/items/:id          | Yes (owner) | Update listing              |
 | DELETE | /api/items/:id          | Yes (owner) | Soft-delete listing         |
@@ -174,8 +183,8 @@ Drizzle ORM queries against Neon PostgreSQL. Custom SQL migrations provide the d
 | POST   | /api/favorites          | Yes  | Save listing                         |
 | DELETE | /api/favorites          | Yes  | Unsave listing                       |
 | POST   | /api/uploads            | Yes  | Validate and upload image to R2      |
-| GET    | /api/services           | No   | List active service profiles (q/category filters) |
-| GET    | /api/services/:id       | No   | Active service profile detail        |
+| GET    | /api/services           | No   | List current authorized service publications (q/category filters) |
+| GET    | /api/services/:id       | No   | Current authorized service detail   |
 | GET    | /api/services/me        | Yes  | Current user's assigned service profile |
 | PATCH  | /api/services/me        | Yes  | Edit current user's assigned service profile |
 | POST   | /api/users/me/email-verification/start | Yes | Send Resend email verification link |
@@ -261,34 +270,49 @@ Following is a profile trust/social feature only. It does not affect feed rankin
 ### Services
 ```
 GET /api/services
-  return service_profiles WHERE status = 'active'
-  optional q searches business_name, category, headline, description, skills
+  require active owner + active service_publications + expires_at > database NOW()
+  merge publication content with permanent profile; search publication content
 
 PATCH /api/services/me
   requireAuth
   find service_profiles row assigned to req.user.id
-  update editable service fields only
+  update profile and retained publication content atomically; never recreate an expired publication
 ```
 
-Services are manually enabled by the platform team. A user can have at most one service profile, enforced by a unique index on `service_profiles.user_id`. Billing is recorded as future-ready metadata with `monthly_fee_cents`, but payment collection is not automated yet. Providers can upload a service-specific logo; public cards fall back to the account avatar when no logo is configured. Public service cards show contact actions as direct `Llamame` and `WhatsApp` links.
+Administrators assign one permanent service profile per user through `/admin`. Its separate paid publication requires explicit approval and expiration. After grace deletion, the provider submits a new announcement through `POST /api/services/me/publication`; the assigned profile remains. `POST /api/services/me/publication/withdraw` hides a retained announcement voluntarily. Manual payment references and amounts are audit metadata; payment collection is not automated. `/services` shows the shared promotional carousel immediately below the navbar, followed by 32 text-only specialty cards from the supplied Sonora/México document (31 named services and `Otros`). `?category=...` opens the filtered provider list and its existing detail pane; `Otros` includes providers whose specialty is outside the named catalog. Search with `?q=...` opens provider results directly. Public cards show `Llamame` and `WhatsApp` links.
 
-The public user profile includes the active service card. Its `Editar` action is rendered only when the authenticated user owns that profile and routes to `/services/manage`. Draft and paused services remain editable through `/services/manage` but are not returned by public profile/service queries.
+The home feed displays the same `PromoCarousel.tsx` below its category bar. Its three current banners are in-house promotions with local links; arrows, dots and seven-second rotation are handled by the component, with hover/focus and reduced-motion pauses. Banner content is currently code-defined; there is no ad inventory API, campaign editor or third-party ad network.
 
-### Listing Limit (categories: Vehículos, Bienes Raíces)
+Public profiles include only currently authorized service publications. Owners reach `/services/manage` through the navbar even while their announcement is hidden or deleted.
+
+### Paid authorization (all vehicles and real estate sale/rental)
 ```
-BEFORE createItem:
-  category = db.findOne(categoryId)
-  IF category.hasLimit THEN
-    count = COUNT active items by userId + categoryId
-    IF count >= category.freeLimit THEN
-      THROW "Free listing limit reached"
-    END
-  END
+General articles: active, free and unlimited.
+Paid creation: use an available category grant, otherwise create pending.
+Paid activation: require current individual approval or category access with capacity.
+Public read: active + current expiry + unpaused approval + active owner.
+Expired: hidden immediately; retained seven days; then hard-delete announcement only.
 ```
 
 ### Ownership Guard
 
-`checkListingLimit()` also runs before reactivation and active category changes, excluding the edited item from the count. PATCH now persists `categoryId`. A database trigger in migration `0008` serializes slot acquisition and checks the limit again, preventing races across API instances and direct database writes. Draft/sold/deleted rows do not occupy an active slot, and a configured zero free limit is enforced.
+Migration `0010` replaces the `0008` guard: a user-row lock and database trigger serialize category capacity checks, including direct writes. Category changes invalidate the previous authorization. Individual approvals are independent of category capacity. Reducing capacity below retained active usage is rejected. Sold/draft/deleted publications do not occupy active capacity. Renewal within grace preserves sold/withdrawn status while restoring retained active announcements.
+
+### Administrative Operations
+
+`/admin` loads a protected overview and uses `/api/admin` routes for user search/detail/creation, explicit password setup links, individual paid listing authorization/pause, category capacity/expiry/pause, and service profile assignment/publication approval/pause. Every route checks the current active account and database role; mutation requests require JSON and a permitted origin. The UI records expiry, notes, optional manual payment amount/reference and per-customer audit history. It cannot elevate roles. The internal bootstrap command elevates an existing active account and revokes its old sessions.
+
+`publication-maintenance.service.ts` calls the SQL cleanup function at startup and every 60 seconds while the API runs. The separate `publications:expire` command supports an external scheduler. The server performs a read-only schema check before listening; migrations `0009`/`0010` are now active in the configured database. See [operations and deployment status](admin_operations.md).
+
+### Owner Listing Management
+
+- `/listings/manage` lists retained active, sold, draft and pending listings. Visibility uses a server-calculated `isPublic` flag, not status alone; expired announcements disappear from owner queries after grace. The navbar exposes `Mis anuncios` even when listings are hidden.
+- `/listings/[id]/edit` is a Server Component that forwards only the session cookie to the owner API with `cache: 'no-store'`. Guests/expired sessions redirect to login; missing/deleted/non-owned listings render 404 without exposing editable data.
+- The editor prefills fields and ordered photos, allows photo removal/upload, updates category/price/condition/location, and saves `active`, `sold`, or `draft` status. Saving is blocked until pending uploads finish. Deletion requires explicit confirmation and returns to `Mis anuncios`.
+- `getItemForManagement()` does not increment view counts. Public detail remains active-only. Deleted listings cannot be loaded or reactivated through PATCH.
+- When replacing photos, PATCH requires 1–10 URLs. Fields and image replacement run together in Drizzle's supported `db.batch()` transaction for `neon-http`; a failed photo write rolls back the field update and photo deletion. Interactive `db.transaction()` remains unsupported.
+- Removing a photo changes the listing's references; automatic deletion of unreferenced R2 objects is not part of this flow.
+- Public feed listing queries use `cache: 'no-store'` so changes appear on the next request; category queries remain cached for 1h.
 ```
 BEFORE updateItem / deleteItem:
   item = db.findOne(itemId)
@@ -306,6 +330,10 @@ GET /api/items?q=iphone&categorySlug=electronics&cursor=<opaque>
 ```
 
 The cursor is intentionally opaque to the frontend. It matches the backend sort order and avoids unstable pagination caused by UUID-only cursors.
+
+The server feed page preserves `{ items, nextCursor }` and passes the first page to `ListingFeed.tsx`. Its `Cargar más` button requests `/api/items` through the existing Next proxy with the same `q`/`categorySlug` and the returned cursor. `frontend/lib/feed.ts` builds queries, validates page responses, and merges cards by ID without changing their order. Changing filters or refreshing the server snapshot remounts the feed and aborts old requests; concurrent clicks are guarded. Search in the navbar preserves the current feed category, and category changes preserve the search.
+
+Loading disables the button and announces progress. Failures preserve cards and the cursor for retry, including first-page failures. Requests time out after 20 seconds. A null cursor hides the button and shows exhaustion for populated feeds; an empty final batch also confirms exhaustion. The backend may return a cursor for a full final batch, requiring one last empty request. No API or database contract changed.
 
 ---
 
@@ -401,7 +429,7 @@ cd backend && npm run dev       # http://localhost:4000
 cd backend && npm test
 cd backend && npx tsc --noEmit
 
-# Integration regressions (local API must be running against backend/.env DB)
+# Integration regressions (local API + UI must both be running; API uses backend/.env DB)
 cd backend && npm run test:integration
 
 # Terminal 2 — UI

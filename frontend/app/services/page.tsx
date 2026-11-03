@@ -1,8 +1,11 @@
 import Image from "next/image";
 import Link from "next/link";
+import { ArrowRight, ChevronRight } from "lucide-react";
+import { serviceCategories } from "@/lib/serviceCategories";
+import { PromoCarousel } from "@/components/PromoCarousel";
 
 interface PageProps {
-  searchParams: Promise<{ q?: string; selected?: string }>;
+  searchParams: Promise<{ q?: string; category?: string; selected?: string }>;
 }
 
 interface ServiceUser {
@@ -39,14 +42,19 @@ interface ServiceProfile {
 
 const API = process.env.BACKEND_URL ?? "http://localhost:4000";
 
-async function getServices(q?: string): Promise<ServiceProfile[]> {
+async function getServices(q?: string, category?: string): Promise<ServiceProfile[]> {
   const params = new URLSearchParams();
   if (q) params.set("q", q);
+  if (category) params.set("category", category);
 
-  const res = await fetch(`${API}/api/services?${params.toString()}`, { cache: "no-store" });
-  if (!res.ok) return [];
-  const data = await res.json();
-  return data.services ?? [];
+  try {
+    const res = await fetch(`${API}/api/services?${params.toString()}`, { cache: "no-store", signal: AbortSignal.timeout(20000) });
+    if (!res.ok) return [];
+    const data = await res.json();
+    return data.services ?? [];
+  } catch {
+    return [];
+  }
 }
 
 function formatServicePrice(service: ServiceProfile) {
@@ -62,19 +70,28 @@ function whatsappUrl(phone: string, serviceName: string) {
 }
 
 export default async function ServicesPage({ searchParams }: PageProps) {
-  const { q, selected } = await searchParams;
-  const services = await getServices(q);
+  const { q, category, selected } = await searchParams;
+  const availableServices = await getServices(q, category === "Otros" ? undefined : category);
+  const services = category === "Otros"
+    ? availableServices.filter((service) => !serviceCategories.slice(0, -1).some((name) =>
+        name.toLocaleLowerCase("es-MX") === service.category.trim().toLocaleLowerCase("es-MX")
+      ))
+    : availableServices;
+  const showCategories = !q && !category && !selected;
   const activeService = services.find((service) => service.id === selected) ?? services[0] ?? null;
 
   return (
     <div className="services-page">
+      <PromoCarousel />
       <div className="container">
         <div className="services-intro">
           <div>
-            <h1>Servicios</h1>
+            {!showCategories && <nav className="services-breadcrumb" aria-label="Ruta de servicios"><Link href="/services">Servicios</Link><ChevronRight size={15} aria-hidden="true" /><span>{category ?? (q ? "Resultados de búsqueda" : "Proveedores")}</span></nav>}
+            <h1>{showCategories ? "¿Qué servicio necesitas?" : category ?? (q ? `Resultados para “${q}”` : "Servicios disponibles")}</h1>
             <p>
-              Encuentra profesionales locales. Para ofrecer un servicio, contactanos y habilitamos
-              una seccion de servicio en tu perfil. Por ahora se permite un servicio por cuenta.
+              {showCategories
+                ? "Elige una especialidad para encontrar los proveedores disponibles."
+                : "Compara profesionales locales y consulta los detalles del servicio que necesitas."}
             </p>
           </div>
           <Link href="/services/manage" className="btn btn-outline btn-sm">
@@ -82,10 +99,20 @@ export default async function ServicesPage({ searchParams }: PageProps) {
           </Link>
         </div>
 
-        {services.length === 0 ? (
+        {showCategories ? (
+          <section className="service-category-grid" aria-label="Tipos de servicio">
+            {serviceCategories.map((name) => (
+              <Link className="service-category-card" href={`/services?${new URLSearchParams({ category: name })}`} key={name}>
+                <span className="service-category-card-label">{name}</span>
+                <ArrowRight size={22} aria-hidden="true" />
+              </Link>
+            ))}
+          </section>
+        ) : services.length === 0 ? (
           <div className="empty-state">
-            <h3>No se encontraron servicios</h3>
-            <p>{q ? "Intenta buscar otra especialidad." : "Aun no hay proveedores activos."}</p>
+            <h3>No hay proveedores disponibles</h3>
+            <p>{q ? "Prueba otra búsqueda o elige una categoría distinta." : "Todavía no hay proveedores activos en esta especialidad."}</p>
+            <Link href="/services" className="btn btn-outline btn-sm">Ver todas las categorías</Link>
           </div>
         ) : (
           <div className="services-layout">
@@ -95,6 +122,7 @@ export default async function ServicesPage({ searchParams }: PageProps) {
                   key={service.id}
                   href={`/services?${new URLSearchParams({
                     ...(q ? { q } : {}),
+                    ...(category ? { category } : {}),
                     selected: service.id,
                   }).toString()}`}
                   className={`service-row${activeService?.id === service.id ? " active" : ""}`}

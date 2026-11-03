@@ -1,6 +1,6 @@
-# Schema — Source of Truth
+# Schema — Database Reference
 
-> ⚠️ This file governs ALL database decisions. No API or UI built without this being finalized.
+> Implementation source of truth: `backend/db/schema.ts` and committed SQL migrations. Current code defines 11 tables and 6 enums. Migrations `0009` and `0010` were applied to the configured database on 2026-10-03 after explicit authorization.
 
 ---
 
@@ -14,6 +14,10 @@ users
   ├── user_verification_tokens (one user → many verification attempts)
   ├── user_follows.follower_id (users this account follows)
   ├── user_follows.following_id (users following this account)
+  ├── category_accesses (one grant per user/category)
+  ├── service_profiles (zero or one permanent business profile)
+  │     └── service_publications (zero or one retained paid announcement)
+  ├── admin_audit_logs (actor / target references)
   └── favorites
 categories
   └── items (one category → many items)
@@ -83,8 +87,8 @@ Generic one-time challenges used for email verification and password recovery; `
 | Electrónica   | electronics  | 📱   | false     | null       |
 | Muebles       | furniture    | 🛋️   | false     | null       |
 | Ropa          | clothing     | 👗   | false     | null       |
-| Vehículos     | vehicles     | 🚗   | true      | 1          |
-| Bienes Raíces | real-estate  | 🏠   | true      | 1          |
+| Vehículos     | vehicles     | 🚗   | true      | 0          |
+| Bienes Raíces | real-estate  | 🏠   | true      | 0          |
 | Deportes      | sports       | ⚽   | false     | null       |
 | Juguetes      | toys         | 🧸   | false     | null       |
 | Libros        | books        | 📚   | false     | null       |
@@ -105,7 +109,10 @@ Generic one-time challenges used for email verification and password recovery; `
 | price        | numeric(10,2)  | NOT NULL                           | In MXN; 0 = "Make Offer" or "Free" |
 | price_type   | enum           | NOT NULL, DEFAULT 'fixed'          | 'fixed' | 'negotiable' | 'free'  |
 | condition    | enum           | NOT NULL                           | 'new' | 'like_new' | 'good' | 'fair' | 'poor' |
-| status       | enum           | NOT NULL, DEFAULT 'active'         | 'active' | 'sold' | 'deleted' | 'draft' |
+| status       | enum           | NOT NULL, DEFAULT 'active'         | 'active' / 'sold' / 'deleted' / 'draft' / 'pending' |
+| publication_expires_at | timestamptz | NULLABLE | Paid publication deadline; NULL means unapproved |
+| approval_paused | boolean | NOT NULL, DEFAULT false | Administrative pause, independent of owner status |
+| category_access_id | uuid | NULLABLE, FK → category_accesses.id | NULL for individual authorization |
 | location     | varchar(200)   | NULLABLE                           | City, State (not exact address)    |
 | latitude     | numeric(9,6)   | NULLABLE                           | For future geo-search              |
 | longitude    | numeric(9,6)   | NULLABLE                           | For future geo-search              |
@@ -182,7 +189,7 @@ Directed user-to-user follow graph for profile follower/following counts.
 
 ### `service_profiles`
 
-Manually assigned service listing for accounts approved to offer paid services. One user can have zero or one service profile.
+Permanent business profile assigned by administrators. One account has zero or one profile. The separate `service_publications` table controls public visibility and expiration; the legacy profile status and monthly fee fields no longer authorize an announcement.
 
 | Column       | Type      | Constraints                        | Notes                         |
 |-------------|-----------|------------------------------------|-------------------------------|
@@ -219,7 +226,19 @@ Manually assigned service listing for accounts approved to offer paid services. 
 
 ---
 
-## Drizzle Schema (TypeScript)
+## Administrative Publication Tables (2026-10-03)
+
+| Table | Fields | Constraints / lifecycle |
+|-------|--------|-------------------------|
+| `category_accesses` | UUID id, user_id, category_id, integer quantity, timestamptz expires_at/updated_at, boolean paused | Unique user/category; positive quantity; FK user cascade, category restrict; capacity reduction below retained active usage rejected by SQL trigger |
+| `service_publications` | UUID id/profile_id, service_status status, JSONB content, nullable timestamptz expires_at, timestamptz updated_at | Unique profile; profile FK cascade; publication expiry index; content snapshot is the current announcement |
+| `admin_audit_logs` | UUID id/actor_id/target_user_id, varchar(80) action, JSONB details, timestamptz created_at | Actor FK SET NULL; target has no FK so deletion history survives; index target/created_at |
+
+Migration `0010` implements `purge_expired_publications(uuid DEFAULT NULL)`: at `expiry + interval '7 days' <= NOW()`, delete paid item rows (photos/favorites cascade) and service publication rows, and record cleanup metadata. User accounts, service profiles and free items survive. Locks serialize renewal and cleanup. Public queries hide expired announcements immediately; owner queries exclude them after grace even before the next cleanup tick. Never-approved rows with NULL expiry are retained.
+
+## Historical Drizzle Schema Excerpt (TypeScript)
+
+This older excerpt is incomplete and is retained as background only. Use `backend/db/schema.ts` for current fields, tables, enum values and relations; use SQL migrations for triggers and cleanup functions.
 
 ```typescript
 // /db/schema.ts
@@ -474,6 +493,8 @@ export type NewFavorite = typeof favorites.$inferInsert;
 
 Migrations `0007` and `0008` add `users.session_version` and the active listing-limit trigger. The custom trigger/function lives in committed SQL rather than the Drizzle table declaration. It serializes limited-category slot acquisition with a user-row lock and a fresh count under the application's default PostgreSQL `READ COMMITTED` isolation. It covers inserts, reactivation, and category/owner changes, including direct database writes. Existing rows are not deleted or rewritten by this guard.
 
+`0009_flashy_giant_girl.sql` adds the administrative tables, paid item fields and pending enum. `0010_paid_publication_guard.sql` replaces the legacy free allowance with authorization/capacity guards and cleanup. Existing paid announcements remain stored but become hidden until approved; existing accounts and business profiles are preserved. Both migrations are recorded in the configured database's Drizzle history. See [activation runbook](admin_operations.md).
+
 ```bash
 # Generate migration (loads backend/.env)
 npm run db:generate
@@ -500,8 +521,8 @@ const seedCategories = [
   { name: 'Electrónica',   slug: 'electronics', icon: '📱', hasLimit: false },
   { name: 'Muebles',       slug: 'furniture',   icon: '🛋️', hasLimit: false },
   { name: 'Ropa',          slug: 'clothing',    icon: '👗', hasLimit: false },
-  { name: 'Vehículos',     slug: 'vehicles',    icon: '🚗', hasLimit: true, freeLimit: 1 },
-  { name: 'Bienes Raíces', slug: 'real-estate', icon: '🏠', hasLimit: true, freeLimit: 1 },
+  { name: 'Vehículos',     slug: 'vehicles',    icon: '🚗', hasLimit: true, freeLimit: 0 },
+  { name: 'Bienes Raíces', slug: 'real-estate', icon: '🏠', hasLimit: true, freeLimit: 0 },
   { name: 'Deportes',      slug: 'sports',      icon: '⚽', hasLimit: false },
   { name: 'Juguetes',      slug: 'toys',        icon: '🧸', hasLimit: false },
   { name: 'Libros',        slug: 'books',       icon: '📚', hasLimit: false },

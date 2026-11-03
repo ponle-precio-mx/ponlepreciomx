@@ -1,6 +1,6 @@
 # Findings — Competitive Research + Technical Decisions
 
-_Last updated: 2026-10-02_
+_Last updated: 2026-11-03_
 
 ---
 
@@ -15,7 +15,7 @@ _Last updated: 2026-10-02_
 ### Feed Design (from OfferUp)
 - Image-dominant card grid (square images, no aspect ratio distortion)
 - Each card: photo → bold price → single-line title → muted location + time
-- Category filter bar at top with underline-tab active state
+- Centered category filter bar at top with underline-tab active state; it keeps horizontal scrolling on narrow screens
 - No card borders — white space creates separation
 - "Post a listing" prominent CTA in header
 
@@ -65,9 +65,11 @@ _Last updated: 2026-10-02_
 - The project uses Drizzle's `neon-http` driver, so one-time token flows use conditional claim updates rather than the unsupported `db.transaction()` API.
 
 ### Services Marketplace
+- The `/services` entry page uses a responsive text-only specialty grid based on the supplied `designguidelines/servicesmainpage` desktop/mobile references. Its catalog follows `Los 30 servicios más solicitados en Sonora y México.docx`: 31 named entries plus `Otros`. The source title says “30”; all listed entries were retained. A click opens the category-filtered provider list/detail view; free-text search opens results directly. Unlisted provider specialties are grouped under `Otros`.
+- The same locally defined three-banner carousel appears below the home category bar and below the services navbar. It has manual controls, automatic rotation, and reduced-motion support. Paid advertising inventory and management are not implemented.
 - Services are modeled separately from item listings because providers have profile-style information, service categories, project photos, and direct contact actions.
-- Service profiles are manually assigned by the platform team for now; this supports the planned monthly services fee without adding payment automation yet.
-- A unique `service_profiles.user_id` index enforces one service per account.
+- Administrators assign permanent business profiles through `/admin`. A separate `service_publications` row holds the paid announcement and its expiration; deleting an expired announcement preserves the profile and account.
+- Unique indexes enforce one business profile per account and one retained publication per profile. Payments are recorded manually; collection is not automated.
 - Public service details use `Llamame` and `WhatsApp` actions instead of quote requests.
 - Providers manage a service-specific logo and project images; the account avatar is the logo fallback.
 - Owners can open `/services/manage` from the service card on their own public profile.
@@ -78,10 +80,15 @@ _Last updated: 2026-10-02_
 | Category       | Free Listings | Logic |
 |----------------|--------------|-------|
 | Most categories | Unlimited | `hasLimit = false` |
-| Vehículos       | 1          | `hasLimit = true, freeLimit = 1` |
-| Bienes Raíces   | 1          | `hasLimit = true, freeLimit = 1` |
+| All vehicles    | None without approval | Individual authorization or category capacity with expiry |
+| Real estate sale/rental | None without approval | Individual authorization or category capacity with expiry |
+| All services | None without approval | Assigned business profile plus approved paid publication |
 
-The service preflight checks creation, reactivation, and active category changes. A committed SQL trigger serializes slot acquisition per user and rechecks the active count under `READ COMMITTED`, closing concurrent-write bypasses. Editing an existing active listing does not consume another slot; a zero free limit blocks activation.
+Migration `0010` replaces the old one-free-listing policy. General articles are unlimited. Paid listings without available category access are created as `pending`. Category capacity counts active publications linked to that grant; individually approved publications do not consume that capacity. Service preflight checks and user-row locks in SQL protect activation, category changes, and concurrent slot acquisition.
+
+Expiration immediately excludes paid announcements from feeds, details, saved listings and public profiles. Renewal within seven 24-hour days restores retained active announcements automatically; sold or voluntarily withdrawn announcements retain their status. At the grace boundary, owner queries stop returning the announcement and maintenance physically deletes its database rows. Accounts, business profiles and free articles remain intact. R2 object garbage collection is not implemented.
+
+Migrations `0009`/`0010` were applied to the configured database on 2026-10-03 after explicit authorization. Five live integration tests passed. The current application code still needs publishing/deployment and the administrative browser flow needs visual review. See [administrative operations](admin_operations.md).
 
 ---
 
@@ -134,6 +141,9 @@ This removes browser-to-R2 CORS and presigned-request compatibility problems. Th
 - `nextCursor` is an opaque base64url JSON payload containing `{ createdAt, id }`.
 - The database has `idx_items_feed_cursor` on `(status, created_at, id)` for the active-feed query shape.
 - UUID-only cursors were avoided because UUID order does not match feed order.
+- **2026-10-03:** The feed now consumes `nextCursor` with `Cargar más`, preserving search/category filters and appending unique IDs in response order. Failed loads retain cards/cursor for retry; filter changes reset pagination and abort pending requests. The navbar also preserves the selected feed category when searching.
+- Five frontend tests cover query encoding, overlapping pages, response validation, retries, and exhaustion. A local integration regression verifies 27 tied-timestamp listings across the Next API proxy, both filters, stable ordering, SSR cards/button, empty results, cursor replay, and a full terminal batch followed by an empty page. Fixtures are removed after the test.
+- Browser click/visual checks remain pending: no browser is connected. Frontend tests use Node's native TypeScript stripping (`npm test`, Node 22.6+; verified on Node 24.21).
 
 ### Lucide-react in Server Components
 Lucide icons cannot be imported in React Server Components — they require a Client Manifest.
@@ -149,13 +159,20 @@ Rule: icons only in `"use client"` files. Server Components use emoji or `<span>
 ### Testing strategy
 - Backend uses Node's built-in `node:test` runner through the existing `tsx` dev dependency.
 - Current smoke/unit coverage checks auth token roundtrip, Zod validators, upload guardrails, and feed cursor helpers.
-- Frontend currently relies on TypeScript + ESLint; browser/E2E coverage remains a deployment-phase item.
+- Frontend has TypeScript/ESLint checks plus HTTP checks of private server-rendered pages. Browser click/visual E2E coverage remains a deployment-phase item.
 - `npm run test:integration` runs opt-in security regressions against an already running local API and the configured Neon database. It creates disposable accounts/categories/listings/token fixtures and removes them in `finally`. Coverage includes legacy-cookie revocation, inactive/deleted accounts, contact gating, category moves, zero slots, and concurrent API/database writes. Token fixtures test consumption without asserting email delivery.
+- Listing management also exercises the local frontend's private server-rendered pages, redirects, field/photo prefilling, category edits, active/sold/draft transitions, owner isolation, deletion, and rollback after a deliberate storage rejection. Run both local servers; `TEST_FRONTEND_URL` defaults to `http://localhost:3000`, while `TEST_API_URL` defaults to port 4000. Temporary R2 uploads are deleted during cleanup. HTTP/SSR coverage does not assert browser clicks or visual layout.
+
+### Owner Listing Editor — 2026-10-02
+
+- Sold and draft listings need private owner queries because public details intentionally return only active items. `GET /api/items/mine` and `GET /api/items/:id/manage` provide that access with current session/ownership enforcement and no caching.
+- `Mis anuncios` keeps sold/draft records reachable for edits and reactivation. The existing listing detail edit link now points to an implemented page.
+- Drizzle's installed Neon HTTP driver supports `db.batch()` via a non-interactive Neon transaction even though `db.transaction()` is unsupported. The editor uses this for atomic field/photo replacement; an integration test proves rollback when the image insert violates a storage constraint.
 
 ---
 
 ## Performance Notes
-- **Feed**: `fetch()` with `{ next: { revalidate: 60 } }` — ISR on Next.js
+- **Feed listings**: `{ cache: 'no-store' }` so owner edits, sold status, reactivation, and deletion appear on the next feed request. Categories retain their 1h cache.
 - **Categories**: `{ next: { revalidate: 3600 } }` — 1h cache (rarely change)
 - **Listing detail**: `{ cache: 'no-store' }` — always fresh (view count increments)
 - **Images**: `next/image` with R2 CDN as origin, automatic WebP conversion

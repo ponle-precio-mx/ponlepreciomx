@@ -1,13 +1,13 @@
 # Task Plan — Marketplace
 
-_Last updated: 2026-10-02_
+_Last updated: 2026-11-03_
 
 ---
 
 ## Phase 0 — Initialization ✅
 - [x] Explore workspace structure
 - [x] Create `/docs` directory and all 5 docs files
-- [x] Define schema (source of truth in `schema.md`)
+- [x] Define schema (`backend/db/schema.ts` and committed migrations are the implementation source of truth; `schema.md` is the reference)
 - [x] Finalize stack decisions
 
 ---
@@ -68,7 +68,7 @@ _Last updated: 2026-10-02_
   - `ListingActions.tsx` — contact gate / save / edit
   - `ImageUploader.tsx` — drag-drop → backend → R2
 - [x] Pages:
-  - `/` Feed — categories from API, listing grid
+  - `/` Feed — centered categories from API, shared promotional carousel, listing grid
   - `/listings/new` — full create form with image upload
   - `/listings/[id]` — detail, seller card, contact gate
   - `/users/[id]` — user profile + active listings
@@ -83,9 +83,9 @@ _Last updated: 2026-10-02_
 - [x] User follow button plus `Seguidores` / `Siguiendo` counts on profiles
 - [x] Resend-backed password recovery with hashed, expiring, single-use tokens
 - [x] Services section:
-  - `/services` public list/detail page
+  - `/services` text-only category directory (31 named specialties and `Otros`) followed by filtered provider list/detail
   - `/services/manage` assigned-owner editor
-  - public profile card for users with an active service profile
+  - public profile card for users with an active, authorized service publication
   - provider-managed logo plus project images
   - owner-only `Editar` action from the public profile
   - `Llamame` and `WhatsApp` contact actions
@@ -138,13 +138,28 @@ Detailed change history: [October 2 security fixes](progress.md#2026-10-02--secu
 - [ ] Redeploy the latest `main` commit on Render and Vercel
 - [ ] Run the final services and image-upload smoke test in production
 
+## Owner Listing Management — 2026-10-02 ✅
+
+- [x] Build owner-only `/listings/[id]/edit` with prefilled fields and photos
+- [x] Add `/listings/manage` and navbar access for active/sold/draft listings
+- [x] Add authenticated owner-list/detail API routes with no-store responses
+- [x] Save fields, category, and photos; mark sold/draft or reactivate subject to limits
+- [x] Confirm soft deletion and prevent editing/reactivating deleted records
+- [x] Block saves during uploads and require 1–10 replacement photos
+- [x] Save fields/photos atomically with the supported Neon HTTP batch transaction
+- [x] Verify backend/frontend builds, frontend lint/type checks, 14 unit tests, and 4 integration tests
+- [ ] Verify browser clicks/responsive layout and deploy the updated API/UI
+
 ---
 
 ## Backlog (post-MVP)
-- [ ] Admin/internal screen or script to assign service profiles to approved providers
+- [x] Administrative panel and internal bootstrap command implemented locally; database activated
 - [ ] Automate monthly service fees when payment flow is ready
-- [ ] Listing edit page (`/listings/[id]/edit`)
-- [ ] Cursor-based pagination UI on feed (backend returns `nextCursor`)
+- [x] Listing edit page (`/listings/[id]/edit`) and owner management hub
+- [x] Cursor-based pagination UI on feed: `Cargar más`, preserved filters, unique cards, loading/retry/exhaustion (2026-10-03)
+- [x] Centered the feed category bar and added a reusable three-banner carousel on home and services (2026-11-03)
+- [x] Added responsive `/services` specialty directory from the supplied Sonora/México document, with category links, `Otros`, and provider search (2026-11-03)
+- [ ] Add configurable advertiser campaigns only if paid banner placement becomes a product requirement; current banners are in-house code content
 - [x] Confirm profile avatar uses `next/image` (already implemented)
 - [ ] Return empty feed results for unknown category slugs
 - [ ] Exclude deleted listings from favorites and remove unsaved cards immediately
@@ -154,3 +169,19 @@ Detailed change history: [October 2 security fixes](progress.md#2026-10-02--secu
 - [ ] ~~Notifications~~ — not in MVP
 - [ ] ~~Payments / Stripe~~ — not in MVP
 - [ ] ~~React Native app~~ — not in MVP
+
+## Administrative Authorization — 2026-10-03
+
+- [x] Protected `/admin`: customer search/registration, individual approvals, category quantity/expiry, service profile assignment, renewal, pause, manual payment references and audit history
+- [x] General articles free/unlimited; all vehicles, real estate sale/rental and services require approval
+- [x] Immediate expiry hiding, automatic recovery during seven-day grace, deletion of paid announcement only after grace
+- [x] Preserve accounts and business profiles; retain sold/withdrawn status on renewal
+- [x] SQL capacity/concurrency guards, scheduled maintenance command and read-only startup schema check
+- [x] Backend build, 18 compiled unit tests, 8 isolated PostgreSQL tests; frontend build/type/lint and 5 tests
+- [x] Explicit approval received; migrations `0009`/`0010` applied and verified in configured database
+- [x] Validated and promoted active `juangarcia@prueba.com`; prior sessions revoked
+- [x] Restarted local applications and passed five live integration regressions
+- [ ] Log in again as administrator and review admin UI in a connected browser
+- [ ] Publish/deploy and configure an external cleanup schedule if the API host sleeps
+
+Instructions and activation impact: [administrative operations](admin_operations.md).

@@ -37,8 +37,8 @@ export const createItemSchema = z.object({
 });
 
 export const updateItemSchema = createItemSchema.partial().omit({ imageUrls: true }).extend({
-  status: z.enum(["active", "sold", "draft"]).optional(),
-  imageUrls: z.array(z.string().url()).max(10).optional(),
+  status: z.enum(["active", "sold", "draft", "pending"]).optional(),
+  imageUrls: z.array(z.string().url()).min(1).max(10).optional(),
 });
 
 export const itemFiltersSchema = z.object({

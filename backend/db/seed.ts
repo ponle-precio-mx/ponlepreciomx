@@ -6,8 +6,8 @@ const seedCategories = [
   { name: "Electrónica",     slug: "electronics",  icon: "📱", hasLimit: false, freeLimit: null },
   { name: "Muebles",         slug: "furniture",    icon: "🛋️", hasLimit: false, freeLimit: null },
   { name: "Ropa",            slug: "clothing",     icon: "👗", hasLimit: false, freeLimit: null },
-  { name: "Vehículos",       slug: "vehicles",     icon: "🚗", hasLimit: true,  freeLimit: 1    },
-  { name: "Bienes Raíces",   slug: "real-estate",  icon: "🏠", hasLimit: true,  freeLimit: 1    },
+  { name: "Vehículos",       slug: "vehicles",     icon: "🚗", hasLimit: true,  freeLimit: 0    },
+  { name: "Bienes Raíces",   slug: "real-estate",  icon: "🏠", hasLimit: true,  freeLimit: 0    },
   { name: "Deportes",        slug: "sports",       icon: "⚽", hasLimit: false, freeLimit: null },
   { name: "Juguetes",        slug: "toys",         icon: "🧸", hasLimit: false, freeLimit: null },
   { name: "Libros",          slug: "books",        icon: "📚", hasLimit: false, freeLimit: null },
@@ -23,7 +23,7 @@ async function seed() {
       .values(cat)
       .onConflictDoUpdate({
         target: categories.slug,
-        set: { name: cat.name, icon: cat.icon },
+        set: { name: cat.name, icon: cat.icon, hasLimit: cat.hasLimit, freeLimit: cat.freeLimit },
       });
   }
   console.log("✅ ¡Categorías actualizadas!");

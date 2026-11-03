@@ -1,6 +1,30 @@
 # Progress Log — Marketplace
 
-_Last updated: 2026-10-02_
+_Last updated: 2026-11-03_
+
+## 2026-11-03 — Documentation alignment
+
+- Updated architecture, findings, task plan, admin operations and the frontend README to describe the current shared carousel, 32-entry service directory, filtered provider flow and code-defined advertising content. The database schema reference did not need a change: these updates added no tables or columns.
+
+## 2026-11-03 — Shared carousel on services
+
+- Reused the home promotional carousel directly below the navbar on `/services`, before the category directory or filtered provider list. Both pages now share the same banners and carousel controls.
+
+## 2026-11-03 — Service catalog from the supplied document
+
+- Replaced the starter directory with every entry in `Los 30 servicios más solicitados en Sonora y México.docx`: 31 named specialties and `Otros` (32 cards in total). The title says “30”, but omitting an entry would contradict the supplied list. Existing custom provider categories appear under `Otros`; category names remain available as suggestions in the provider editor.
+
+## 2026-11-03 — Service category directory
+
+- Reworked `/services` into a text-only category directory based on the desktop/mobile `designguidelines/servicesmainpage` references. Selecting a category opens the existing provider list filtered to that specialty; search and selected-provider links still open the list/detail view. Empty specialties show an explicit no-providers message. Category matching ignores case and surrounding whitespace. Frontend production build and eight isolated PostgreSQL regressions passed; local HTTP checks confirmed directory/category routes and the empty state. The initial placeholder catalog was replaced by the supplied document in the entry above.
+
+## 2026-11-03 — Promotional banner carousel
+
+- Added a responsive promotional carousel immediately below the category bar on the home feed. Three editable in-house banners link to posting, services and vehicles; arrows and dots navigate manually, and automatic rotation pauses on hover/focus or reduced-motion preference. No advertising backend or external image service was added.
+
+## 2026-11-03 — Category bar alignment
+
+- Centered the category buttons within `.category-list` when they fit, while retaining horizontal scrolling on narrower screens.
 
 ---
 
@@ -10,7 +34,7 @@ _Last updated: 2026-10-02_
 - [x] Research completed: OfferUp + Facebook Marketplace patterns studied
 - [x] Stack finalized: Next.js, Express, Drizzle ORM, Neon, JWT, Cloudflare R2
 - [x] All 5 `/docs` files created
-- [x] Drizzle schema defined (currently 8 tables and 6 enums) — `schema.md` is source of truth
+- [x] Drizzle schema defined (11 tables and 6 enums; administrative migrations applied) — `backend/db/schema.ts` plus committed SQL are the implementation source of truth
 
 ---
 
@@ -197,15 +221,64 @@ The fixes were implemented and verified in the requested order:
 
 - [ ] Unknown category slugs still return unrelated feed listings instead of an empty result.
 - [ ] Deleted listings still appear in saved favorites.
-- [ ] `/listings/[id]/edit` still returns 404; the owner editor remains to be built.
-- [ ] Source review: feed pagination UI, photo-thumbnail selection, and persisted favorite-heart initialization remain unfinished.
+- [x] Missing `/listings/[id]/edit` route — resolved in the owner-management work logged below.
+- [x] Feed pagination UI implemented on 2026-10-03; see the entry below.
+- [ ] Photo-thumbnail selection and persisted favorite-heart initialization remain unfinished.
 - [ ] Deploy the updated backend to Render and verify production behavior.
+
+---
+
+## 2026-10-02 — Owner Listing Management
+
+- Implemented `/listings/[id]/edit` with owner-only server loading, prefilled fields/photos, save notices/errors, and `Activo`, `Vendido`, and `Borrador` states.
+- Added `/listings/manage` and navbar `Mis anuncios` access so sold/draft listings remain reachable for edits/reactivation.
+- Added `GET /api/items/mine` and owner-only `GET /api/items/:id/manage`, both no-store. Owner loading does not increment listing views. Guests redirect to login; other accounts cannot access edit data.
+- Category persistence and reactivation limits reuse the previously verified fixes. Failed category/activation saves preserve existing fields/photos.
+- Public feed listing queries now bypass the previous 60-second data cache so sold/reactivated/deleted records are reflected on the next request; category caching remains unchanged.
+- Added explicit deletion confirmation; soft-deleted listings disappear from owner management and cannot be edited/reactivated through PATCH.
+- Extended `ImageUploader` with disabled/upload-state controls, keyboard activation, and numbered photo-removal labels. Editor saves wait for uploads to finish.
+- Multi-file uploads wait for every request even if one fails and retain successful photos, preventing a partial failure from prematurely enabling save or losing uploaded references.
+- Replacement photo validation now requires 1–10 photos. Fields/photo replacement use supported `db.batch()` transactions; a deliberate image storage failure verifies complete rollback.
+- Validation: backend/frontend builds and frontend lint/type checks passed; **14 unit tests and 4 integration tests passed**. The integration suite also passed against the local production frontend (`next start`). New coverage in `backend/tests/integration/listing-management.test.ts` verifies API behavior and owner/guest/non-owner server-rendered pages. Temporary accounts, records, and uploaded image were removed.
+- No new database migration was needed. Browser clicks/visual responsiveness remain unverified because no browser is connected. Uploads removed from a listing are not automatically garbage-collected from R2.
+- The owner-management changes are local; publishing them to GitHub and verifying Render/Vercel deployments remain pending.
+
+---
+
+## 2026-10-03 — Feed “Cargar más”
+
+- Preserved the first-page `nextCursor` and implemented `ListingFeed.tsx` to append subsequent API pages without duplicate listing IDs.
+- Subsequent requests retain search/category filters. Category navigation preserves search; navbar search now preserves the selected feed category.
+- Added disabled loading state, accessible progress/error messages, retry without losing existing cards/cursor, and explicit exhaustion. Initial request failures show retry rather than a false empty result.
+- Filter changes/server refreshes reset pagination and abort older requests. Concurrent requests are guarded and requests have a 20-second timeout. Repeated non-advancing cursors are treated as retryable errors.
+- Validation: frontend/backend builds and frontend lint/type checks passed; **5 frontend tests, 14 backend unit tests, and the new feed integration regression passed**. The integration test used the local production frontend (`next start`) and verified 27 tied-timestamp records, both filters, the Next API proxy, SSR cards/button, empty results, replay, and terminal empty-page handling. Its temporary account and all 30 fixture listings were removed.
+- No migration or API contract change was required. Changes remain local; GitHub publishing and Render/Vercel deployment are pending. Browser clicks/visual layout remain unverified because no browser is connected.
+
+---
+
+## 2026-10-03 — Administrative panel and publication lifecycle (database activated; deployment pending)
+
+- User clarified the commercial policy: general articles remain free; all vehicles, real estate sale/rental, and professional services require platform authorization. Expired publications must become hidden, remain recoverable for seven days, then be removed so their information must be entered again.
+- Prepared backend administrative session/role checks, protected user search and account creation, explicit password-link requests, audit-log schema, and an internal bootstrap command for an existing active account. Session/login responses now include the current role. New accounts cannot receive a password or administrative role through this API.
+- Completed the protected `/admin` UI and navbar entry for administrators: user search/registration, explicit setup-email action, publication approvals, category capacity/expiry, service profile assignment, pause/resume, manual payment metadata and audit history. No invitation email was sent.
+- Confirmed hybrid authorization: individual paid publications, optionally category capacity with an expiry; general articles are free/unlimited. SQL guards serialize capacity acquisition and reject reducing capacity below retained active usage. Individually approved announcements do not consume category capacity.
+- Added `category_accesses`, `admin_audit_logs`, `service_publications`, paid item fields and pending status. Service profiles and accounts survive expiry; only the separate paid announcement is disposable.
+- Public feed/detail/profile/favorites queries hide expired or paused paid announcements immediately. Renewal during seven 24-hour days restores retained active publications, while sold/withdrawn status is preserved. At the grace boundary, owner queries exclude the announcement and database maintenance deletes its rows and dependent photos/favorites; free articles survive.
+- Added automatic maintenance at startup/every 60 seconds while the API runs, and `npm run publications:expire` for an external scheduler. No R2 garbage collection or automatic payment collection was added.
+- Added a read-only startup schema check: this version does not start against the old schema. Extracted the Express app factory for isolated HTTP tests. Updated the obsolete free-category quota integration regression to the new unlimited policy.
+- Verified backend compilation, **18 compiled backend unit tests**, **8 isolated PostgreSQL tests** exercising committed migrations and real Express/Drizzle routes, **5 frontend tests**, and production frontend build including lint/type checks. Isolated fixtures never contact the configured database or send emails. PGlite uses one connection, so full multi-process locking verification remains a live-test requirement.
+- Environment limitation: the `tsx` test runner fails at Windows `os.userInfo` (`uv_os_get_passwd` / ENOMEM). The same compiled unit tests pass through `node --test dist/tests/*.test.js`. Browser clicks and layout remain unverified because no browser is connected.
+- Automatic approval review initially rejected migrations `0009`/`0010` because they change global rules and visibility without explicit authorization. User then explicitly authorized them. Preflight found the prior 9 migrations, no vehicle/real-estate listings, and an active regular account `juangarcia@prueba.com`. `npm run db:migrate` succeeded; Drizzle now records 11 migrations. Verified the new tables and cleanup function plus `free_limit = 0` for both paid categories.
+- `admin:bootstrap` assigned `juangarcia@prueba.com` the `admin` role; a read-only follow-up verified the role and one bootstrap audit entry. Existing sessions were revoked; new login is required. Two legacy business profiles remain stored; their paid announcements need authorization before public display. No publication was manually deleted.
+- Started local API/frontend with the new schema. **Five live integration tests passed** against the configured database and local servers: session reset, unlimited free articles/concurrency, inactive accounts, feed pagination and owner editing/upload. Temporary accounts, listings and R2 test image were cleaned. Backend deployment, browser review of `/admin`, and GitHub publishing remain pending.
+- Updated architecture, findings, schema, task plan and this log; added the [activation/operations runbook](admin_operations.md).
 
 ---
 
 ## Current System Status
 
-Deployment entries below record the existing topology. The October 2 backend fixes are verified locally and await Render deployment.
+
+Deployment entries below record the existing topology. October 2 fixes/owner management and October 3 feed pagination are verified locally; current Render/Vercel behavior has not been reverified.
 
 | Component         | Status           | URL                        |
 |-------------------|------------------|----------------------------|
@@ -230,13 +303,13 @@ Deployment entries below record the existing topology. The October 2 backend fix
 - [ ] Final end-to-end smoke test after the services redeploy
 
 ### Open Items
-- [ ] Listing edit page (`/listings/[id]/edit`) — route exists in `ListingActions.tsx` but page not built
-- [ ] Cursor-based pagination UI controls/load-more experience on feed
+- [x] Listing editor (`/listings/[id]/edit`) and owner hub (`/listings/manage`) implemented and tested locally
+- [x] Cursor-based pagination UI with load-more, preserved filters, deduplication, retry, and exhaustion
 - [x] Profile avatar already uses `next/image` — confirmed during repository review; no new avatar code was needed
 - [ ] Return an empty result for unknown category slugs
 - [ ] Exclude deleted listings from favorites and keep the saved-list UI in sync after removal
 - [ ] Enable listing photo-thumbnail selection and initialize favorite hearts from persisted state
-- [ ] Admin/internal flow to create or activate a user's initial `service_profiles` row
+- [x] Admin/internal flow implemented locally; migrations, selected administrator bootstrap and live regressions completed. UI browser review/deployment pending
 - [ ] Future monthly service billing automation
 
 ---

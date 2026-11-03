@@ -1,11 +1,11 @@
 import {
   pgTable, uuid, varchar, text, boolean, integer,
-  numeric, timestamp, pgEnum, uniqueIndex, index,
+  numeric, timestamp, pgEnum, uniqueIndex, index, jsonb,
 } from 'drizzle-orm/pg-core';
 import { relations } from 'drizzle-orm';
 
 export const userRoleEnum = pgEnum('user_role', ['user', 'admin']);
-export const itemStatusEnum = pgEnum('item_status', ['active', 'sold', 'deleted', 'draft']);
+export const itemStatusEnum = pgEnum('item_status', ['active', 'sold', 'deleted', 'draft', 'pending']);
 export const itemConditionEnum = pgEnum('item_condition', ['new', 'like_new', 'good', 'fair', 'poor']);
 export const priceTypeEnum = pgEnum('price_type', ['fixed', 'negotiable', 'free']);
 export const verificationTypeEnum = pgEnum('verification_type', ['email', 'phone', 'password_reset']);
@@ -95,10 +95,44 @@ export const categories = pgTable('categories', {
   createdAt: timestamp('created_at').notNull().defaultNow(),
 });
 
+export const adminAuditLogs = pgTable('admin_audit_logs', {
+  id: uuid('id').defaultRandom().primaryKey(),
+  actorId: uuid('actor_id').references(() => users.id, { onDelete: 'set null' }),
+  targetUserId: uuid('target_user_id'),
+  action: varchar('action', { length: 80 }).notNull(),
+  details: jsonb('details').$type<Record<string, unknown>>().notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+}, (t) => ({
+  targetIdx: index('idx_admin_audit_target').on(t.targetUserId, t.createdAt),
+}));
+
+export const categoryAccesses = pgTable('category_accesses', {
+  id: uuid('id').defaultRandom().primaryKey(),
+  userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  categoryId: uuid('category_id').notNull().references(() => categories.id),
+  quantity: integer('quantity').notNull(),
+  expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+  paused: boolean('paused').notNull().default(false),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+}, (t) => ({ userCategoryIdx: uniqueIndex('idx_category_access_user_category').on(t.userId, t.categoryId) }));
+
+// A paid publication is disposable; its business profile survives expiration.
+export const servicePublications = pgTable('service_publications', {
+  id: uuid('id').defaultRandom().primaryKey(),
+  profileId: uuid('profile_id').notNull().references(() => serviceProfiles.id, { onDelete: 'cascade' }),
+  status: serviceStatusEnum('status').notNull().default('draft'),
+  content: jsonb('content').$type<Record<string, unknown>>().notNull(),
+  expiresAt: timestamp('expires_at', { withTimezone: true }),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+}, (t) => ({ profileIdx: uniqueIndex('idx_service_publication_profile').on(t.profileId), expiryIdx: index('idx_service_publication_expiry').on(t.expiresAt) }));
+
 export const items = pgTable('items', {
   id: uuid('id').defaultRandom().primaryKey(),
   userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
   categoryId: uuid('category_id').notNull().references(() => categories.id),
+  publicationExpiresAt: timestamp('publication_expires_at', { withTimezone: true }),
+  approvalPaused: boolean('approval_paused').notNull().default(false),
+  categoryAccessId: uuid('category_access_id').references(() => categoryAccesses.id),
   title: varchar('title', { length: 150 }).notNull(),
   description: text('description'),
   price: numeric('price', { precision: 10, scale: 2 }).notNull(),
@@ -118,6 +152,7 @@ export const items = pgTable('items', {
   createdAtIdx: index('idx_items_created_at').on(t.createdAt),
   feedCursorIdx: index('idx_items_feed_cursor').on(t.status, t.createdAt, t.id),
   userCategoryIdx: index('idx_items_user_category').on(t.userId, t.categoryId),
+  expiryIdx: index('idx_items_publication_expiry').on(t.publicationExpiresAt),
 }));
 
 export const itemImages = pgTable('item_images', {
@@ -167,6 +202,10 @@ export const userFollowsRelations = relations(userFollows, ({ one }) => ({
 export const categoriesRelations = relations(categories, ({ many }) => ({ items: many(items) }));
 export const serviceProfilesRelations = relations(serviceProfiles, ({ one }) => ({
   user: one(users, { fields: [serviceProfiles.userId], references: [users.id] }),
+  publication: one(servicePublications),
+}));
+export const servicePublicationsRelations = relations(servicePublications, ({ one }) => ({
+  profile: one(serviceProfiles, { fields: [servicePublications.profileId], references: [serviceProfiles.id] }),
 }));
 export const itemsRelations = relations(items, ({ one, many }) => ({
   user: one(users, { fields: [items.userId], references: [users.id] }),

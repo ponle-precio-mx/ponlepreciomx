@@ -42,7 +42,7 @@ export default function NewListingPage() {
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error ?? "Error al crear el anuncio");
-      router.push(`/listings/${data.id}`);
+      router.push(data.status === "pending" ? "/listings/manage" : `/listings/${data.id}`);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Algo salió mal");
     } finally {
@@ -79,12 +79,12 @@ export default function NewListingPage() {
             onChange={(e) => set("categoryId", e.target.value)}>
             <option value="">Selecciona una categoría</option>
             {categories.map((c) => (
-              <option key={c.id} value={c.id}>{c.icon} {c.name} {c.hasLimit ? "(1 gratis)" : ""}</option>
+              <option key={c.id} value={c.id}>{c.icon} {c.name} {["vehicles", "real-estate"].includes(c.slug) ? "(requiere autorización)" : ""}</option>
             ))}
           </select>
-          {selectedCat?.hasLimit && (
+          {selectedCat && ["vehicles", "real-estate"].includes(selectedCat.slug) && (
             <p className="form-hint" style={{ color: "var(--warning)" }}>
-              ⚠️ {selectedCat.name}: limitado a {selectedCat.freeLimit} anuncio gratis. Los adicionales requieren un plan de pago.
+              {selectedCat.name} requiere autorización del equipo. Sin cupos vigentes, tu anuncio quedará pendiente de aprobación. Al vencer, se ocultará y tendrás siete días para renovar antes de que se elimine.
             </p>
           )}
         </div>

@@ -6,6 +6,7 @@ interface AuthUser {
   id: string;
   name: string;
   email: string;
+  role?: "user" | "admin";
   emailVerified?: boolean;
   phoneVerified?: boolean;
 }

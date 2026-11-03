@@ -1,6 +1,7 @@
 import { Router } from "express";
 import { itemFiltersSchema, createItemSchema, updateItemSchema } from "../../lib/validators.js";
-import { getItems, createItem, getItemById, updateItem, deleteItem } from "../../services/item.service.js";
+import { getItems, createItem, getItemById, getMyItems, getItemForManagement, updateItem, deleteItem } from "../../services/item.service.js";
+import { z } from "zod";
 import { requireAuth, getCurrentUser } from "../../lib/auth.js";
 import type { AuthRequest } from "../../lib/auth.js";
 
@@ -35,7 +36,30 @@ itemsRouter.post("/", requireAuth, async (req, res) => {
   }
 });
 
-// GET /api/items/:id
+// GET /api/items/mine and /api/items/:id/manage (owner only)
+// Owner routes must precede the public :id route (notably the literal /mine).
+itemsRouter.get("/mine", requireAuth, async (req, res) => {
+  res.set("Cache-Control", "no-store");
+  const listings = await getMyItems((req as AuthRequest).user.id);
+  res.json({ items: listings });
+});
+
+itemsRouter.get("/:id/manage", requireAuth, async (req, res) => {
+  res.set("Cache-Control", "no-store");
+  const parsed = z.string().uuid().safeParse(getParam(req.params.id));
+  if (!parsed.success) { res.status(400).json({ error: "Invalid item id" }); return; }
+  try {
+    const item = await getItemForManagement((req as AuthRequest).user.id, parsed.data);
+    res.json(item);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "Server error";
+    if (message === "Forbidden") { res.status(403).json({ error: "Forbidden" }); return; }
+    if (message === "Item not found") { res.status(404).json({ error: "Not found" }); return; }
+    res.status(500).json({ error: "Server error" });
+  }
+});
+
+// GET /api/items/:id (public, active listings only)
 itemsRouter.get("/:id", async (req, res) => {
   try {
     const id = getParam(req.params.id);
@@ -60,7 +84,7 @@ itemsRouter.patch("/:id", requireAuth, async (req, res) => {
     res.json(item);
   } catch (err) {
     const msg = err instanceof Error ? err.message : "Update failed";
-    const status = msg === "Forbidden" ? 403 : 400;
+    const status = msg === "Forbidden" ? 403 : msg === "Item not found" ? 404 : 400;
     res.status(status).json({ error: msg });
   }
 });
