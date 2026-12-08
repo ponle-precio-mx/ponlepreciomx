@@ -1,6 +1,10 @@
 # Progress Log — Marketplace
 
-_Last updated: 2026-11-03_
+_Last updated: 2026-12-08_
+
+## 2026-12-08 — Auth page branding
+
+- Updated the login and registration page copy to use the Ponle Precio name consistently instead of the older Mercado wording.
 
 ## 2026-11-03 — Documentation alignment
 

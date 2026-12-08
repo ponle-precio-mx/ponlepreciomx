@@ -37,8 +37,8 @@ export default function LoginPage() {
   return (
     <div className="auth-page">
       <div className="auth-card">
-        <h1>Bienvenido de vuelta</h1>
-        <p className="subtitle">Inicia sesión en tu cuenta de Mercado</p>
+        <h1>Bienvenido a Ponle Precio</h1>
+        <p className="subtitle">Inicia sesión en tu cuenta de Ponle Precio para empezar a comprar y vender</p>
 
         {error && <div className="alert alert-error" style={{ marginBottom: "1.25rem" }}>{error}</div>}
 

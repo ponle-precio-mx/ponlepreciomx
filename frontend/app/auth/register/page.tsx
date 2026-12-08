@@ -38,7 +38,7 @@ export default function RegisterPage() {
     <div className="auth-page">
       <div className="auth-card">
         <h1>Crear cuenta</h1>
-        <p className="subtitle">Empieza a comprar y vender en Mercado</p>
+        <p className="subtitle">Empieza a comprar y vender en Ponle Precio</p>
 
         {error && <div className="alert alert-error" style={{ marginBottom: "1.25rem" }}>{error}</div>}
 
